@@ -1,13 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using BlogEngine.Core.Providers;
 using System.Web;
-using System.Web.Hosting;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Net;
 using BlogEngine.Core.Providers.CacheProvider;
+using Microsoft.AspNetCore.Hosting;
 
 namespace BlogEngine.Core
 {
@@ -237,7 +237,7 @@ namespace BlogEngine.Core
         }
 
         /// <summary>
-        /// Returns true if the blog resides in a subfolder of the application root directory; 
+        /// Returns true if the blog resides in a subfolder of the application root directory;
         /// false otherwise.
         /// </summary>
         public bool IsSubfolderOfApplicationWebRoot
@@ -350,7 +350,7 @@ namespace BlogEngine.Core
         /// Sets the current Blog instance as the primary.
         /// </summary>
         public void SetAsPrimaryInstance()
-        {   
+        {
             for (int i = 0; i < Blogs.Count; i++)
             {
                 // Ensure other blogs are not marked as primary.
@@ -368,7 +368,7 @@ namespace BlogEngine.Core
         }
 
         /// <summary>
-        ///     Initializes a new instance of the <see cref = "Blog" /> class. 
+        ///     Initializes a new instance of the <see cref = "Blog" /> class.
         ///     The default contstructor assign default values.
         /// </summary>
         public Blog()
@@ -395,7 +395,7 @@ namespace BlogEngine.Core
                             blogs = BlogService.FillBlogs().ToList();
 
                             if (blogs.Count == 0)
-                            { 
+                            {
                                 // create the primary instance
 
                                 Blog blog = new Blog();
@@ -427,9 +427,9 @@ namespace BlogEngine.Core
         /// Need to be careful with this since when using ThreadPool.QueueUserWorkItem,
         /// after a thread is used, it is returned to the thread pool and
         /// any ThreadStatic values (such as this field) are not cleared, they will persist.
-        /// 
+        ///
         /// This value is reset in WwwSubdomainModule.BeginRequest.
-        /// 
+        ///
         /// </summary>
         [ThreadStatic]
         private static Guid _InstanceIdOverride;
@@ -494,7 +494,7 @@ namespace BlogEngine.Core
                     // and stored in HttpContext.Items before the rewrite is done -- so even
                     // after the rewrite, CurrentInstance will reference the correct blog
                     // instance.
-                    // 
+                    //
 
                     string blogIdHeader = context.Request.Headers["x-blog-instance"];
                     if (!string.IsNullOrWhiteSpace(blogIdHeader) && blogIdHeader.Length == 36)
@@ -765,7 +765,7 @@ namespace BlogEngine.Core
                 setupResult = newBlog.SetupFromExistingBlog(existingBlog);
             }
             catch (Exception ex)
-            {   
+            {
                 Utils.Log("Blog.CreateNewBlog", ex);
                 message = "Failed to create new blog. Error: " + ex.Message;
                 return null;
@@ -832,7 +832,7 @@ namespace BlogEngine.Core
                 message = "Storage Container Name contains invalid characters.";
                 return false;
             }
-            
+
 
             if (string.IsNullOrWhiteSpace(virtualPath))
             {
@@ -901,7 +901,7 @@ namespace BlogEngine.Core
                 return false;
 
             //if (Membership.Provider.Name.Equals("DbMembershipProvider", StringComparison.OrdinalIgnoreCase))
-            //{ 
+            //{
 
             //}
 
@@ -922,7 +922,9 @@ namespace BlogEngine.Core
 
             try
             {
-                string storagePath = HostingEnvironment.MapPath(this.StorageLocation);
+                string storagePath = Utils.ApplicationRelativeWebRoot != null ?
+                    Path.Combine(Path.GetFullPath(Utils.ApplicationRelativeWebRoot), this.StorageLocation.TrimStart('~', '/').Replace('/', Path.DirectorySeparatorChar)) :
+                    this.StorageLocation;
                 if (Directory.Exists(storagePath))
                 {
                     Directory.Delete(storagePath, true);
@@ -951,7 +953,9 @@ namespace BlogEngine.Core
             {
                 // Ensure the existing blog storage path exists.
 
-                existingBlogStoragePath = HostingEnvironment.MapPath(existingBlog.StorageLocation);
+                existingBlogStoragePath = Utils.ApplicationRelativeWebRoot != null ?
+                    Path.Combine(Path.GetFullPath(Utils.ApplicationRelativeWebRoot), existingBlog.StorageLocation.TrimStart('~', '/').Replace('/', Path.DirectorySeparatorChar)) :
+                    existingBlog.StorageLocation;
                 if (!Directory.Exists(existingBlogStoragePath))
                 {
                     throw new Exception($"Storage folder for existing blog instance to copy from does not exist.  Directory not found is: {existingBlogStoragePath}");
@@ -964,13 +968,17 @@ namespace BlogEngine.Core
             }
 
             // Ensure "BlogInstancesFolderName" exists.
-            string blogInstancesFolder = HostingEnvironment.MapPath($"{BlogConfig.StorageLocation}{BlogConfig.BlogInstancesFolderName}");
+            string blogInstancesFolder = Utils.ApplicationRelativeWebRoot != null ?
+                Path.Combine(Path.GetFullPath(Utils.ApplicationRelativeWebRoot), $"{BlogConfig.StorageLocation}{BlogConfig.BlogInstancesFolderName}".TrimStart('~', '/').Replace('/', Path.DirectorySeparatorChar)) :
+                $"{BlogConfig.StorageLocation}{BlogConfig.BlogInstancesFolderName}";
             if (!Utils.CreateDirectoryIfNotExists(blogInstancesFolder))
                 return false;
 
             // If newBlogStoragePath already exists, throw an exception as this may be a mistake
             // and we don't want to overwrite any existing data.
-            string newBlogStoragePath = HostingEnvironment.MapPath(this.StorageLocation);
+            string newBlogStoragePath = Utils.ApplicationRelativeWebRoot != null ?
+                Path.Combine(Path.GetFullPath(Utils.ApplicationRelativeWebRoot), this.StorageLocation.TrimStart('~', '/').Replace('/', Path.DirectorySeparatorChar)) :
+                this.StorageLocation;
             try
             {
                 if (Directory.Exists(newBlogStoragePath))
@@ -1015,7 +1023,7 @@ namespace BlogEngine.Core
         /// <param name="other">The other Blog instance to compare to.</param>
         /// <returns>-1, 0, or 1. See ordering rules in the comments.</returns>
         public int CompareTo(Blog other)
-        {   
+        {
             // order so:
             //   1. active blogs come first
             //   2. blogs with longer Hostnames come first (length DESC)

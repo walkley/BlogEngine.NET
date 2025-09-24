@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
@@ -10,13 +10,14 @@ using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
 using System.Web.Http.Routing;
+using System.Web.Http.Controllers;
 
 namespace BlogEngine.Tests.WebApi
 {
     [TestClass]
     public class CustomFieldsControllerTests
     {
-        private CustomFieldsController _ctrl;
+        private ApiController _ctrl;
 
         [TestInitialize]
         public void Init()

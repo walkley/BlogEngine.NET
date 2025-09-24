@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Hosting;
 using System.IO;
+using Microsoft.AspNetCore.Hosting;
 
 namespace BlogEngine.Core.Providers
 {
@@ -44,7 +44,8 @@ namespace BlogEngine.Core.Providers
             if (config["storageVariable"] == null)
             {
                 // default to BlogEngine XML provider paths
-                config["storageVariable"] = HostingEnvironment.MapPath(Blog.CurrentInstance.StorageLocation);
+                string storagePath = Blog.CurrentInstance.StorageLocation.TrimStart('~', '/');
+                config["storageVariable"] = Path.Combine(AppContext.BaseDirectory, storagePath.Replace('/', Path.DirectorySeparatorChar));
             }
             else
             {
@@ -75,7 +76,7 @@ namespace BlogEngine.Core.Providers
         {
             return VirtualPath.Replace(Blog.CurrentInstance.StorageLocation + Utils.FilesFolder, "").Trim();
         }
-        
+
         /// <summary>
         /// Clears a file system. This will delete all files and folders recursivly.
         /// </summary>

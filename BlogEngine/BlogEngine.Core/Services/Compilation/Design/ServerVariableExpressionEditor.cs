@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Server Variable Expression Editor
 // </summary>
@@ -6,11 +6,12 @@
 
 namespace BlogEngine.Core.Compilation.Design
 {
-    using System;
-    using System.Collections.Generic;
-    using System.ComponentModel;
-    using System.Globalization;
-    using System.Web.UI.Design;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
+using Microsoft.AspNetCore.SystemWebAdapters;
+using System.Web.UI.Design;
 
     /// <summary>
     /// Server Variable Expression Editor

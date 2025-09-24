@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Base Server Object Expression Builder
 // </summary>
@@ -6,17 +6,17 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System;
-    using System.CodeDom;
-    using System.ComponentModel;
-    using System.Web;
-    using System.Web.Compilation;
-    using System.Web.UI;
+using System;
+using System.CodeDom;
+using System.ComponentModel;
+using System.Web;
+    // System.Web.Compilation no longer exists in .NET Core
+// using System.Web.UI; - This namespace is not available in .NET 8.0
 
     /// <summary>
     /// Base Server Object Expression Builder
     /// </summary>
-    public abstract class BaseServerObjectExpressionBuilder : ExpressionBuilder
+    public abstract class BaseServerObjectExpressionBuilder
     {
         #region Properties
 
@@ -27,12 +27,12 @@ namespace BlogEngine.Core.Compilation
         public abstract string SourceObjectName { get; }
 
         /// <summary>
-        ///     When overridden in a derived class, returns a value indicating whether the current <see cref = "T:System.Web.Compilation.ExpressionBuilder" /> object supports no-compile pages.
+        ///     When overridden in a derived class, returns a value indicating whether the current ExpressionBuilder object supports no-compile pages.
         /// </summary>
         /// <value></value>
-        /// <returns>true if the <see cref = "T:System.Web.Compilation.ExpressionBuilder" /> supports expression evaluation; otherwise, false.
+        /// <returns>true if the ExpressionBuilder supports expression evaluation; otherwise, false.
         /// </returns>
-        public override bool SupportsEvaluate
+        public bool SupportsEvaluate
         {
             get
             {
@@ -45,7 +45,7 @@ namespace BlogEngine.Core.Compilation
         #region Public Methods
 
         /// <summary>
-        /// When overridden in a derived class, returns an object that represents an evaluated expression.
+        /// Returns an object that represents an evaluated expression.
         /// </summary>
         /// <param name="target">
         /// The object containing the expression.
@@ -54,42 +54,61 @@ namespace BlogEngine.Core.Compilation
         /// The object that represents information about the property bound to by the expression.
         /// </param>
         /// <param name="parsedData">
-        /// The object containing parsed data as returned by <see cref="M:System.Web.Compilation.ExpressionBuilder.ParseExpression(System.String,System.Type,System.Web.Compilation.ExpressionBuilderContext)"/>.
+        /// The object containing parsed data as returned by ParseExpression.
         /// </param>
         /// <param name="context">
         /// Contextual information for the evaluation of the expression.
         /// </param>
         /// <returns>
-        /// An object that represents the evaluated expression; otherwise, null if the inheritor does not implement <see cref="M:System.Web.Compilation.ExpressionBuilder.EvaluateExpression(System.Object,System.Web.UI.BoundPropertyEntry,System.Object,System.Web.Compilation.ExpressionBuilderContext)"/>.
+        /// An object that represents the evaluated expression.
         /// </returns>
-        public override object EvaluateExpression(
-            object target, BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context)
+        public object EvaluateExpression(
+            object target, object entry, object parsedData, object context)
         {
-            return this.GetRequestedValue(entry.Expression.Trim(), target.GetType(), entry.PropertyInfo.Name);
+            var entryType = entry.GetType();
+            var expressionProperty = entryType.GetProperty("Expression");
+            var propertyInfoProperty = entryType.GetProperty("PropertyInfo");
+
+            var expression = expressionProperty?.GetValue(entry)?.ToString()?.Trim() ?? "";
+            var propertyInfo = propertyInfoProperty?.GetValue(entry);
+            var propertyName = propertyInfo?.GetType().GetProperty("Name")?.GetValue(propertyInfo)?.ToString() ?? "";
+
+            return this.GetRequestedValue(expression, target.GetType(), propertyName);
         }
 
         /// <summary>
-        /// When overridden in a derived class, returns code that is used during page execution to obtain the evaluated expression.
+        /// Returns code that is used during page execution to obtain the evaluated expression.
         /// </summary>
         /// <param name="entry">
         /// The object that represents information about the property bound to by the expression.
         /// </param>
         /// <param name="parsedData">
-        /// The object containing parsed data as returned by <see cref="M:System.Web.Compilation.ExpressionBuilder.ParseExpression(System.String,System.Type,System.Web.Compilation.ExpressionBuilderContext)"/>.
+        /// The object containing parsed data as returned by ParseExpression.
         /// </param>
         /// <param name="context">
         /// Contextual information for the evaluation of the expression.
         /// </param>
         /// <returns>
-        /// A <see cref="T:System.CodeDom.CodeExpression"/> that is used for property assignment.
+        /// A CodeExpression that is used for property assignment.
         /// </returns>
-        public override CodeExpression GetCodeExpression(
-            BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context)
+        public CodeExpression GetCodeExpression(
+            object entry, object parsedData, object context)
         {
+            var entryType = entry.GetType();
+            var expressionProperty = entryType.GetProperty("Expression");
+            var declaringTypeProperty = entryType.GetProperty("DeclaringType");
+            var propertyInfoProperty = entryType.GetProperty("PropertyInfo");
+
+            var expression = expressionProperty?.GetValue(entry)?.ToString()?.Trim() ?? "";
+            var declaringType = declaringTypeProperty?.GetValue(entry) as Type;
+            var propertyInfo = propertyInfoProperty?.GetValue(entry);
+            var propertyName = propertyInfo?.GetType().GetProperty("Name")?.GetValue(propertyInfo)?.ToString() ?? "";
+
             var inputParams = new CodeExpression[]
                 {
-                    new CodePrimitiveExpression(entry.Expression.Trim()), new CodeTypeOfExpression(entry.DeclaringType), 
-                    new CodePrimitiveExpression(entry.PropertyInfo.Name)
+                    new CodePrimitiveExpression(expression),
+                    new CodeTypeOfExpression(declaringType ?? typeof(object)),
+                    new CodePrimitiveExpression(propertyName)
                 };
 
             // Return a CodeMethodInvokeExpression that will invoke the GetRequestedValue method using the specified input parameters

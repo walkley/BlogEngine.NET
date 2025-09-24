@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
@@ -30,8 +30,7 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "posts" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
         }
 
         [TestMethod]
@@ -87,8 +86,7 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "delete" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
 
             var items = new List<PostDetail>();
             items.Add(new PostDetail()

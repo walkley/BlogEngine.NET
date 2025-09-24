@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
     using System;
     using System.Globalization;
@@ -11,8 +15,10 @@
     /// <summary>
     /// Exports all posts to the BlogML xml format.
     /// </summary>
-    public class BlogMLExportHandler : IHttpHandler
+    public class BlogMLExportHandler
     {
+        private RequestDelegate _next = null;
+
         #region Properties
 
         /// <summary>
@@ -27,26 +33,13 @@
                 return false;
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> object that provides references to the intrinsic server 
-        ///     objects (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+public async Task Invoke(HttpContext context)
         {
             if (Security.IsAdministrator)
             {
                 context.Response.ContentType = "text/xml";
-                context.Response.AppendHeader("Content-Disposition", "attachment; filename=BlogML.xml");
+                /* Added by CTA: In this context, this is a Controller object */
+                context.Response.Headers.Add("Content-Disposition", "attachment; filename=BlogML.xml");
                 WriteXml(context);
             }
             else
@@ -54,8 +47,6 @@
                 context.Response.StatusCode = 403;
             }
         }
-
-        #endregion
 
         #endregion
 
@@ -531,7 +522,10 @@
                 writer.WriteEndElement();
             }
         }
-
+public BlogMLExportHandler(RequestDelegate next)
+{
+    _next = next;
+}
         #endregion
     }
 }

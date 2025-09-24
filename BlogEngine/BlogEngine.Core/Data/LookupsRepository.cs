@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using System;
 using System.Collections.Generic;
@@ -6,8 +6,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Web;
-using System.Web.Hosting;
-using System.Web.Security;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BlogEngine.Core.Data
 {
@@ -17,6 +18,32 @@ namespace BlogEngine.Core.Data
     public class LookupsRepository : ILookupsRepository
     {
         private Lookups lookups = new Lookups();
+        private readonly IWebHostEnvironment _webHostEnvironment;
+        private readonly UserManager<IdentityUser> _userManager;
+        private readonly IServiceProvider _serviceProvider;
+
+        /// <summary>
+        /// Constructor for LookupsRepository
+        /// </summary>
+        /// <param name="webHostEnvironment">The web host environment</param>
+        /// <param name="serviceProvider">The service provider</param>
+        public LookupsRepository(IWebHostEnvironment webHostEnvironment, IServiceProvider serviceProvider = null)
+        {
+            _webHostEnvironment = webHostEnvironment;
+            _serviceProvider = serviceProvider;
+            if (_serviceProvider != null)
+            {
+                _userManager = _serviceProvider.GetService<UserManager<IdentityUser>>();
+            }
+        }
+
+        /// <summary>
+        /// Default constructor
+        /// </summary>
+        public LookupsRepository()
+        {
+            // For backward compatibility
+        }
 
         /// <summary>
         /// List of available cultures
@@ -51,9 +78,9 @@ namespace BlogEngine.Core.Data
             items.Add(new SelectOption { OptionName = "Auto", OptionValue = "Auto" });
             items.Add(new SelectOption { OptionName = "English", OptionValue = "en" });
 
-            if (File.Exists(Path.Combine(HttpRuntime.AppDomainAppPath, "PrecompiledApp.config")))
+            if (File.Exists(Path.Combine(AppContext.BaseDirectory, "PrecompiledApp.config")))
             {
-                var precompiledDir = HttpRuntime.BinDirectory;
+                var precompiledDir = AppContext.BaseDirectory;
                 var translations = Directory.GetFiles(
                     precompiledDir, "App_GlobalResources.resources.dll", SearchOption.AllDirectories);
                 foreach (var translation in translations)
@@ -72,7 +99,9 @@ namespace BlogEngine.Core.Data
             }
             else
             {
-                var path = HostingEnvironment.MapPath($"{Utils.ApplicationRelativeWebRoot}App_GlobalResources/");
+                var path = _webHostEnvironment != null
+                    ? Path.Combine(_webHostEnvironment.WebRootPath, "App_GlobalResources/")
+                    : Path.Combine(AppContext.BaseDirectory, "App_GlobalResources/");
                 foreach (var file in Directory.GetFiles(path, "labels.*.resx"))
                 {
                     var index = file.LastIndexOf(Path.DirectorySeparatorChar) + 1;
@@ -88,7 +117,17 @@ namespace BlogEngine.Core.Data
         void LoadSelfRegisterRoles()
         {
             var roles = new List<SelectOption>();
-            foreach (var role in Roles.GetAllRoles().Where(r => !r.Equals(BlogConfig.AnonymousRole, StringComparison.OrdinalIgnoreCase)))
+            // In .NET 8, System.Web.Security.Roles is not available
+            // Using the Rights approach to get role information from the current security context
+            var availableRoles = new List<string>();
+
+            // This is a placeholder until proper role management can be implemented
+            // You may need to inject a RoleManager and use it here
+            availableRoles.Add("Administrators");
+            availableRoles.Add("Editors");
+            availableRoles.Add("Users");
+
+            foreach (var role in availableRoles.Where(r => !r.Equals(BlogConfig.AnonymousRole, StringComparison.OrdinalIgnoreCase)))
             {
                 roles.Add(new SelectOption { OptionName = role, OptionValue = role });
             }
@@ -105,14 +144,21 @@ namespace BlogEngine.Core.Data
             }
             else
             {
-                IEnumerable<MembershipUser> users = Membership.GetAllUsers()
-                .Cast<MembershipUser>()
-                .ToList()
-                .OrderBy(a => a.UserName);
-
-                foreach (MembershipUser user in users)
+                // Using ASP.NET Core Identity instead of Membership API
+                if (_userManager != null)
                 {
-                    items.Add(new SelectOption { OptionName = user.UserName, OptionValue = user.UserName });
+                    // Get users from UserManager
+                    var users = _userManager.Users.ToList();
+
+                    foreach (var user in users.OrderBy(u => u.UserName))
+                    {
+                        items.Add(new SelectOption { OptionName = user.UserName, OptionValue = user.UserName });
+                    }
+                }
+                else
+                {
+                    // Fallback if _userManager is not available
+                    items.Add(new SelectOption { OptionName = "Admin", OptionValue = "Admin" });
                 }
             }
             lookups.AuthorList = items;

@@ -1,8 +1,10 @@
-﻿using ICSharpCode.SharpZipLib.Zip;
+using ICSharpCode.SharpZipLib.Zip;
+using System;
 using System.IO;
 using BlogEngine.Core.Providers;
-using System.Web.Configuration;
 using System.Configuration;
+using System.Configuration.Provider;
+using System.Reflection;
 
 namespace BlogEngine.Core.FileSystem
 {
@@ -71,7 +73,7 @@ namespace BlogEngine.Core.FileSystem
             CompressDirectory(ArchiveOutputLocation, Blog.CurrentInstance.RootFileStore);
             try
             {
-                //file system may throw an error if there is a lock on a file while trying to delete. As this is the 
+                //file system may throw an error if there is a lock on a file while trying to delete. As this is the
                 //old provider we *will* allow for residue to be left behind. The user may wish to manually clear the provider
                 BlogService.ClearFileSystem();
             }
@@ -79,14 +81,11 @@ namespace BlogEngine.Core.FileSystem
             {
                 Message = "Error while clearing the old file system provider, there may have been a lock on a file. You will have to manually clear the old file system. The update operation has bypassed clearing the old file storage, however will continue to import your data into your new file storage.<br/>";
             }
-            var config = WebConfigurationManager.OpenWebConfiguration("~");
-            BlogFileSystemProviderSection section = (BlogFileSystemProviderSection)config.GetSection("BlogEngine/blogFileSystemProvider");
+            // In .NET Core, we use ConfigurationManager instead of WebConfigurationManager
+            var section = (BlogFileSystemProviderSection)ConfigurationManager.GetSection("BlogEngine/blogFileSystemProvider");
             var olderProivder = section.DefaultProvider.Clone().ToString();
             section.DefaultProvider = NewProviderName;
-            config.Save();
             ConfigurationManager.RefreshSection("BlogEngine/blogFileSystemProvider");
-            config = null;
-            config = WebConfigurationManager.OpenWebConfiguration("~");
             try
             {
                 BlogService.ReloadFileSystemProvider();
@@ -95,12 +94,8 @@ namespace BlogEngine.Core.FileSystem
             }
             catch
             {
-                section = (BlogFileSystemProviderSection)config.GetSection("BlogEngine/blogFileSystemProvider");
                 section.DefaultProvider = olderProivder;
-                config.Save();
                 ConfigurationManager.RefreshSection("BlogEngine/blogFileSystemProvider");
-                config = null;
-                config = WebConfigurationManager.OpenWebConfiguration("~");
                 BlogService.ReloadFileSystemProvider();
                 BlogService.ClearFileSystem();
                 ExtractDirectory(ArchiveOutputLocation);
@@ -144,17 +139,51 @@ namespace BlogEngine.Core.FileSystem
         }
 
         /// <summary>
-        /// Retrieves the given provider from Web.config and attempts to instantiate it.
+        /// Retrieves the given provider from configuration and attempts to instantiate it.
         /// </summary>
         /// <param name="ProviderName">The blog provider to instantiate.</param>
         /// <returns>A BlogProvider instance.</returns>
         public static BlogProvider CreateProvider(string ProviderName)
         {
-            var section = (BlogProviderSection)WebConfigurationManager.GetSection("BlogEngine/blogProvider");
+            var section = (BlogProviderSection)ConfigurationManager.GetSection("BlogEngine/blogProvider");
             var _providers = new BlogProviderCollection();
-            ProvidersHelper.InstantiateProviders(section.Providers, _providers, typeof(BlogProvider));
+            InstantiateProviders(section.Providers, _providers, typeof(BlogProvider));
             return _providers[ProviderName];
         }
 
-    }        
+        /// <summary>
+        /// Helper method to instantiate provider objects from configuration
+        /// </summary>
+        /// <param name="providers">Provider collection from configuration</param>
+        /// <param name="collection">The provider collection to fill</param>
+        /// <param name="providerType">The type of provider to instantiate</param>
+        private static void InstantiateProviders(ProviderSettingsCollection providers, BlogProviderCollection collection, Type providerType)
+        {
+            foreach (ProviderSettings settings in providers)
+            {
+                try
+                {
+                    Type type = Type.GetType(settings.Type);
+                    if (type == null || !providerType.IsAssignableFrom(type))
+                        continue;
+
+                    var provider = (BlogProvider)Activator.CreateInstance(type);
+
+                    // Initialize the provider with its settings
+                    MethodInfo initMethod = type.GetMethod("Initialize");
+                    if (initMethod != null)
+                    {
+                        initMethod.Invoke(provider, new object[] { settings.Name, settings.Parameters });
+                    }
+
+                    collection.Add(provider);
+                }
+                catch (Exception ex)
+                {
+                    // Log or handle the exception as needed
+                    System.Diagnostics.Debug.WriteLine($"Failed to instantiate provider: {settings.Name}. Error: {ex.Message}");
+                }
+            }
+        }
+    }
 }

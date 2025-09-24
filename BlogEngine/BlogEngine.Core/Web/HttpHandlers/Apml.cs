@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
     using System;
     using System.Collections.Generic;
@@ -11,8 +15,10 @@
     /// <summary>
     /// Based on John Dyer's (http://johndyer.name/) extension.
     /// </summary>
-    public class Apml : IHttpHandler
+    public class Apml
     {
+        private RequestDelegate _next = null;
+
         #region Properties
 
         /// <summary>
@@ -27,20 +33,7 @@
                 return false;
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> object that provides references to the intrinsic server objects (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+        public async Task Invoke(HttpContext context)
         {
             if (context.Request.FilePath.ToLower() != Utils.RelativeWebRoot + "apml.axd")
                 throw new HttpException(404, "File not found");
@@ -48,8 +41,6 @@
             context.Response.ContentType = "text/xml";
             WriteApmlDocument(context.Response.OutputStream);
         }
-
-        #endregion
 
         #endregion
 
@@ -346,6 +337,10 @@
             public string Title { get; private set; }
 
             #endregion
+        }
+        public Apml(RequestDelegate next)
+        {
+            _next = next;
         }
     }
 }

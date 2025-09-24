@@ -1,4 +1,4 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
     using System;
     using System.Collections.Generic;
@@ -35,6 +35,11 @@
         /// </summary>
         private string xmlFileName;
 
+        /// <summary>
+        /// Gets the name of the provider.
+        /// </summary>
+        public string Name { get; private set; }
+
         #endregion
 
         // MembershipProvider Properties
@@ -46,10 +51,9 @@
             {
                 string location = Blog.CurrentInstance.StorageLocation;
 
-                string fullyQualifiedPath =
-                    HostingEnvironment.MapPath(
-                        VirtualPathUtility.Combine(
-                        VirtualPathUtility.AppendTrailingSlash(HttpRuntime.AppDomainAppVirtualPath), location + xmlFileName));
+                // Use the application's base directory instead of MapPath
+                string contentRoot = AppDomain.CurrentDomain.BaseDirectory;
+                string fullyQualifiedPath = Path.Combine(contentRoot, location + xmlFileName);
 
                 return fullyQualifiedPath;
             }
@@ -250,7 +254,7 @@
                 {
                     continue;
                 }
-                
+
                 string passwordPrep = this.passwordFormat == MembershipPasswordFormat.Hashed ? Utils.HashPassword(newPassword) : newPassword;
 
                 node["Password"].InnerText = passwordPrep;
@@ -293,13 +297,13 @@
         /// <param name="status">The status.</param>
         /// <returns>A Membership User.</returns>
         public override MembershipUser CreateUser(
-            string username, 
-            string password, 
-            string email, 
-            string passwordQuestion, 
-            string passwordAnswer, 
-            bool approved, 
-            object providerUserKey, 
+            string username,
+            string password,
+            string email,
+            string passwordQuestion,
+            string passwordAnswer,
+            bool approved,
+            object providerUserKey,
             out MembershipCreateStatus status)
         {
             this.ReadMembershipDataStore();
@@ -337,18 +341,18 @@
 
             status = MembershipCreateStatus.Success;
             var user = new MembershipUser(
-                this.Name, 
-                username, 
-                username, 
-                email, 
-                passwordQuestion, 
-                passwordPrep, 
-                approved, 
-                false, 
-                DateTime.Now, 
-                DateTime.Now, 
-                DateTime.Now, 
-                DateTime.Now, 
+                this.Name,
+                username,
+                username,
+                email,
+                passwordQuestion,
+                passwordPrep,
+                approved,
+                false,
+                DateTime.Now,
+                DateTime.Now,
+                DateTime.Now,
+                DateTime.Now,
                 DateTime.MaxValue);
             this.users[Blog.CurrentInstance.Id].Add(username, user);
             return user;
@@ -609,6 +613,7 @@
             }
 
             base.Initialize(name, config);
+            Name = name;
 
             // Initialize _XmlFileName and make sure the path
             // is app-relative
@@ -847,7 +852,8 @@
                         if (b.IsPrimary || b.IsDeleted || !b.IsActive)
                             continue;
 
-                        string path = HostingEnvironment.MapPath(Path.Combine(Blog.CurrentInstance.StorageLocation, "blogs", b.Name, "users.xml"));
+                        string contentRoot = AppDomain.CurrentDomain.BaseDirectory;
+                        string path = Path.Combine(contentRoot, Blog.CurrentInstance.StorageLocation, "blogs", b.Name, "users.xml");
 
                         if (!File.Exists(path))
                         {

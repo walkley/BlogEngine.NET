@@ -1,4 +1,9 @@
-﻿using BlogEngine.Core.Web;
+using BlogEngine.Core.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Net.Http.Headers;
+
+using System.Threading.Tasks;
+
 
 namespace BlogEngine.Core.Web.HttpHandlers
 {
@@ -10,11 +15,12 @@ namespace BlogEngine.Core.Web.HttpHandlers
     using HttpModules;
 
     /// <summary>
-    /// Removes whitespace in all stylesheets added to the 
+    /// Removes whitespace in all stylesheets added to the
     ///     header of the HTML document in site.master.
     /// </summary>
-    public class ResourceHandler : IHttpHandler
-    {
+    public class ResourceHandler     {
+        RequestDelegate _next = null;
+
         #region Properties
 
         /// <summary>
@@ -29,21 +35,7 @@ namespace BlogEngine.Core.Web.HttpHandlers
                 return false;
             }
         }
-
-        #endregion
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom 
-        ///     HttpHandler that implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> object that provides 
-        ///     references to the intrinsic server objects 
-        ///     (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+public async Task Invoke(HttpContext context)
         {
             var request = context.Request;
             var lang = request.FilePath;
@@ -98,7 +90,7 @@ namespace BlogEngine.Core.Web.HttpHandlers
                     sbSiteVars.Append("BlogFilesFolder: '" + Utils.FilesFolder + "',");
 
                     sbSiteVars.Append("GenericPageSize:  '" + BlogConfig.GenericPageSize.ToString() + "',");
-                    sbSiteVars.Append("GalleryFeedUrl:  '" + BlogConfig.GalleryFeedUrl + "',");                 
+                    sbSiteVars.Append("GalleryFeedUrl:  '" + BlogConfig.GalleryFeedUrl + "',");
                     sbSiteVars.Append("Version: 'BlogEngine.NET " + BlogSettings.Instance.Version() + "'");
 
                     sb.Append("SiteVars = {" + sbSiteVars.ToString() + "}; BlogAdmin = { i18n: " + jc.ToJsonString() + "};");
@@ -109,7 +101,7 @@ namespace BlogEngine.Core.Web.HttpHandlers
             {
                 cacheKey = "resource.axd - " + lang;
                 script = (string)Blog.CurrentInstance.Cache[cacheKey];
-                
+
                 if (String.IsNullOrEmpty(script))
                 {
                     System.Globalization.CultureInfo culture;
@@ -151,7 +143,7 @@ namespace BlogEngine.Core.Web.HttpHandlers
         #region Methods
 
         /// <summary>
-        /// Returns the script path used to load resources on a page. 
+        /// Returns the script path used to load resources on a page.
         /// Resource script needs to use CURRENT INSTANCE relative root
         /// to support child-blog widgets, unlike other site-wide scripts
         /// </summary>
@@ -181,13 +173,13 @@ namespace BlogEngine.Core.Web.HttpHandlers
             cache.VaryByHeaders["Accept-Encoding"] = true;
             cache.SetExpires(DateTime.UtcNow.AddDays(30));
             cache.SetMaxAge(new TimeSpan(30, 0, 0, 0));
-            cache.SetRevalidation(HttpCacheRevalidation.AllCaches);
+            response.Headers[HeaderNames.CacheControl] = "public, must-revalidate";
 
             var etag = $"\"{hash}\"";
             var incomingEtag = context.Request.Headers["If-None-Match"];
 
-            cache.SetETag(etag);
-            cache.SetCacheability(HttpCacheability.Public);
+            response.Headers[HeaderNames.ETag] = etag;
+            // CacheControl header is already set above to "public, must-revalidate"
 
             if (String.Compare(incomingEtag, etag) != 0)
                 return;
@@ -196,7 +188,7 @@ namespace BlogEngine.Core.Web.HttpHandlers
             response.StatusCode = (int)HttpStatusCode.NotModified;
             response.SuppressContent = true;
         }
-
+public ResourceHandler(RequestDelegate next){}
         #endregion
     }
 }

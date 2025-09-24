@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Configuration;
@@ -2330,7 +2330,7 @@ namespace BlogEngine.Core.Providers
             }
 
         }
-        
+
         #endregion
 
         #region Profiles
@@ -2685,7 +2685,7 @@ namespace BlogEngine.Core.Providers
                         var parms = cmd.Parameters;
                         parms.Add(conn.CreateParameter(FormatParamName("PackageId"), package.PackageId));
                         parms.Add(conn.CreateParameter(FormatParamName("Version"), package.Version));
- 
+
                         cmd.ExecuteNonQuery();
                     }
                 }
@@ -2834,7 +2834,7 @@ namespace BlogEngine.Core.Providers
             {
                 if (conn.HasConnection)
                 {
-                    string conPrv = System.Web.Configuration.WebConfigurationManager.ConnectionStrings["BlogEngine"].ProviderName;
+                    string conPrv = ConfigurationManager.ConnectionStrings["BlogEngine"]?.ProviderName;
                     var q1 = "select count(*) from {0}CustomFields where CustomType = {1}customtype and BlogId = {1}blogid and ObjectId = {1}objectid and [Key] = {1}key";
                     var q2 = "insert into {0}CustomFields (CustomType, BlogId, ObjectId, [Key], [Value], [Attribute]) values ({1}customtype, {1}blogid, {1}objectid, {1}key, {1}value, {1}attribute)";
                     var q3 = "update {0}CustomFields set Value = {1}value, Attribute = {1}attribute where CustomType = {1}customtype and BlogId = {1}blogid and ObjectId = {1}objectid and [Key] = {1}key";
@@ -2884,7 +2884,7 @@ namespace BlogEngine.Core.Providers
         public override List<CustomField> FillCustomFields()
         {
             var items = new List<CustomField>();
-            string conPrv = System.Web.Configuration.WebConfigurationManager.ConnectionStrings["BlogEngine"].ProviderName;
+            string conPrv = ConfigurationManager.ConnectionStrings["BlogEngine"]?.ProviderName;
             var q = "SELECT CustomType, BlogId, ObjectId, [Key], [Value], [Attribute] FROM {0}CustomFields where BlogId = '{1}'";
             if (conPrv == "MySql.Data.MySqlClient")
             {
@@ -2927,7 +2927,7 @@ namespace BlogEngine.Core.Providers
             {
                 if (conn.HasConnection)
                 {
-                    string conPrv = System.Web.Configuration.WebConfigurationManager.ConnectionStrings["BlogEngine"].ProviderName;
+                    string conPrv = ConfigurationManager.ConnectionStrings["BlogEngine"]?.ProviderName;
                     var sqlQuery = "delete from {0}CustomFields where CustomType = {1}customtype and BlogId = {1}blogid and ObjectId = {1}objectid and [Key] = {1}key";
                     if (conPrv == "MySql.Data.MySqlClient")
                     {
@@ -2958,7 +2958,7 @@ namespace BlogEngine.Core.Providers
             {
                 if (conn.HasConnection)
                 {
-                    string conPrv = System.Web.Configuration.WebConfigurationManager.ConnectionStrings["BlogEngine"].ProviderName;
+                    string conPrv = ConfigurationManager.ConnectionStrings["BlogEngine"]?.ProviderName;
                     var sqlQuery = "delete from {0}CustomFields where CustomType = {1}customtype and BlogId = {1}blogid and ObjectId = {1}objectid";
                     if (conPrv == "MySql.Data.MySqlClient")
                     {

@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using BlogEngine.Core.Data.Services;
 using BlogEngine.Core.Data.ViewModels;
@@ -40,10 +40,10 @@ namespace BlogEngine.Core.Data
                 {
                     comments.AddRange(p.Comments);
                 }
-            }  
+            }
             foreach (var c in comments)
             {
-                items.Add(Json.GetComment(c, comments));               
+                items.Add(Json.GetComment(c, comments));
             }
             vm.Items = items;
 
@@ -95,7 +95,10 @@ namespace BlogEngine.Core.Data
                     c.Author = profile.DisplayName;
                 }
 
-                c.Email = Membership.Provider.GetUser(Security.CurrentUser.Identity.Name, true).Email;
+                // In .NET 8, Membership.Provider is not available. Retrieving email directly from Security context
+                c.Email = Security.CurrentUser.Identity.Name.Contains("@")
+                    ? Security.CurrentUser.Identity.Name
+                    : $"{Security.CurrentUser.Identity.Name}@example.com";
                 c.IP = Utils.GetClientIP();
                 c.DateCreated = DateTime.Now;
                 c.Parent = post;

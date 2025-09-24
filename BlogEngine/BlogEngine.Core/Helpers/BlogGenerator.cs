@@ -1,11 +1,11 @@
-﻿using BlogEngine.Core.Providers;
+using BlogEngine.Core.Providers;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Web.Hosting;
+using Microsoft.AspNetCore.Hosting;
 
 namespace BlogEngine.Core
 {
@@ -17,6 +17,10 @@ namespace BlogEngine.Core
     /// </summary>
     public class BlogGenerator
     {
+        /// <summary>
+        /// Static web host environment property for path mapping
+        /// </summary>
+        public static IWebHostEnvironment WebHostEnvironment { get; set; }
         /// <summary>
         /// Creates new blog
         /// </summary>
@@ -122,7 +126,7 @@ namespace BlogEngine.Core
                 return false;
             }
 
-            if(Directory.Exists(HostingEnvironment.MapPath(Path.Combine(BlogConfig.StorageLocation, "blogs", blogName))))
+            if(Directory.Exists(WebHostEnvironment?.WebRootFileProvider.GetFileInfo(Path.Combine(BlogConfig.StorageLocation, "blogs", blogName)).PhysicalPath))
             {
                 message = "Blog with this name already exists; Please select different name";
                 return false;
@@ -143,8 +147,8 @@ namespace BlogEngine.Core
         {
             string templateUrl = Path.Combine(BlogConfig.StorageLocation, "blogs", "_new");
             string newBlogUrl = Path.Combine(BlogConfig.StorageLocation, "blogs", blogName);
-            string templateFolderPath = HostingEnvironment.MapPath(templateUrl);
-            string newBlogFolderPath = HostingEnvironment.MapPath(newBlogUrl);
+            string templateFolderPath = WebHostEnvironment?.WebRootFileProvider.GetFileInfo(templateUrl).PhysicalPath;
+            string newBlogFolderPath = WebHostEnvironment?.WebRootFileProvider.GetFileInfo(newBlogUrl).PhysicalPath;
             try
             {
 
@@ -225,7 +229,7 @@ namespace BlogEngine.Core
 
                 ReplaceInFile(postFile, "[Title]", postTitle);
                 ReplaceInFile(postFile, "[Slug]", Utils.RemoveIllegalCharacters(postTitle));
-                
+
                 if (BlogGeneratorConfig.PostContent.Contains("{0}") && BlogGeneratorConfig.PostContent.Contains("{1}"))
                 {
                     ReplaceInFile(postFile, "[Post]", string.Format(BlogGeneratorConfig.PostContent, userName,

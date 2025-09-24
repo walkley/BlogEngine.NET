@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.Text;
 using System.Globalization;
-using System.Web.UI;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.SystemWebAdapters;
 
 namespace BlogEngine.Core.Web.Scripting
 {
@@ -11,11 +12,24 @@ namespace BlogEngine.Core.Web.Scripting
     public class Helpers
     {
         /// <summary>
+        /// LiteralControl class for compatibility with ASP.NET Core
+        /// </summary>
+        private class LiteralControl
+        {
+            public string Text { get; set; }
+
+            public LiteralControl(string text)
+            {
+                Text = text;
+            }
+        }
+
+        /// <summary>
         /// Add stylesheet to page header
         /// </summary>
         /// <param name="page">Page</param>
         /// <param name="lnk">Href link</param>
-        public static void AddStyle(System.Web.UI.Page page, string lnk)
+        public static void AddStyle(dynamic page, string lnk)
         {
             // global styles on top, before theme specific styles
             if(lnk.Contains("Global.css") || lnk.Contains("Styles/css"))
@@ -31,7 +45,7 @@ namespace BlogEngine.Core.Web.Scripting
         /// <param name="relation">Relation</param>
         /// <param name="title">Title</param>
         /// <param name="href">Url</param>
-        public static void AddGenericLink(System.Web.UI.Page page, string type, string relation, string title, string href)
+        public static void AddGenericLink(dynamic page, string type, string relation, string title, string href)
         {
             var tp = string.IsNullOrEmpty(type) ? "" : $"type=\"{type}\" ";
             const string tag = "\n<link {0}rel=\"{1}\" title=\"{2}\" href=\"{3}\" />";
@@ -46,7 +60,7 @@ namespace BlogEngine.Core.Web.Scripting
         /// <param name="defer">Defer</param>
         /// <param name="asnc">Async</param>
         /// <param name="indx">Index to insert script at</param>
-        public static void AddScript(System.Web.UI.Page page, string src, bool top = true, bool defer = false, bool asnc = false, int indx = 0)
+        public static void AddScript(dynamic page, string src, bool top = true, bool defer = false, bool asnc = false, int indx = 0)
         {
             var d = defer ? " defer=\"defer\"" : "";
             var a = asnc ? " async=\"async\"" : "";
@@ -59,7 +73,8 @@ namespace BlogEngine.Core.Web.Scripting
             }
             else
             {
-                page.ClientScript.RegisterStartupScript(page.GetType(), src.GetHashCode().ToString(), t, false);
+                if (page.ClientScript != null)
+                    page.ClientScript.RegisterStartupScript(page.GetType(), src.GetHashCode().ToString(), t, false);
             }
         }
         /// <summary>
@@ -85,7 +100,7 @@ namespace BlogEngine.Core.Web.Scripting
         /// <summary>
         /// Adds code to the HTML head section.
         /// </summary>
-        public static void AddCustomCodeToHead(System.Web.UI.Page page)
+        public static void AddCustomCodeToHead(dynamic page)
         {
             if (string.IsNullOrEmpty(BlogSettings.Instance.HtmlHeader))
                 return;
@@ -105,7 +120,7 @@ namespace BlogEngine.Core.Web.Scripting
         /// <remarks>
         /// You must add the script tags to the BlogSettings.Instance.TrackingScript.
         /// </remarks>
-        public static void AddTrackingScript(System.Web.UI.Page page)
+        public static void AddTrackingScript(dynamic page)
         {
             var sb = new StringBuilder();
 
@@ -136,7 +151,8 @@ namespace BlogEngine.Core.Web.Scripting
             var s = sb.ToString();
             if (!string.IsNullOrEmpty(s))
             {
-                page.ClientScript.RegisterStartupScript(page.GetType(), "tracking", $"\n{s}", false);
+                if (page.ClientScript != null)
+                    page.ClientScript.RegisterStartupScript(page.GetType(), "tracking", $"\n{s}", false);
             }
         }
 

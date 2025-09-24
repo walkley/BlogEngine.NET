@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
     using System;
     using System.Collections.Generic;
@@ -13,9 +17,8 @@
     /// <summary>
     /// Based on John Dyer's (http://johndyer.name/) extension.
     /// </summary>
-    public class Foaf : IHttpHandler
-    {
-        #region Constants and Fields
+    public class Foaf     {
+RequestDelegate _next = null;        #region Constants and Fields
 
         /// <summary>
         ///     The xml namespaces.
@@ -56,20 +59,7 @@
                             });
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> object that provides references to the intrinsic server objects (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+public asyncTask Invoke(HttpContext context)
         {
             // attempt to grab the username from the URL
             // where URL = www.mysite.com/foaf_admin.axd
@@ -335,7 +325,7 @@
 
             writer.WriteEndElement(); // foaf:Person
         }
-
+publicFoaf(RequestDelegatenext){}
         #endregion
     }
 

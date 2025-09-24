@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   A storage provider for BlogEngine that uses XML files.
 //   <remarks>
@@ -10,12 +10,12 @@
 
 namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.IO;
-    using System.Web.Hosting;
-    using System.Xml.Serialization;
+using System;
+using System.IO;
+using System.Xml.Serialization;
+using Microsoft.AspNetCore.Hosting;
 
-    using BlogEngine.Core.DataStore;
+using BlogEngine.Core.DataStore;
 
     /// <summary>
     /// A storage provider for BlogEngine that uses XML files.
@@ -131,7 +131,7 @@ namespace BlogEngine.Core.Providers
                     throw new NotSupportedException($"Unknown extension type: {extensionType}");
             }
 
-            string mappedResult = HostingEnvironment.MapPath(result);
+            string mappedResult = GetPhysicalPath(result);
             if (string.IsNullOrEmpty(mappedResult) && result.StartsWith(BlogConfig.DefaultStorageLocation))
             {
                 // this can only happen in Mono. We'll try again with AppDomain but it will only work if BlogConfig.StorageLocation == "~/App_Data/" (which is the default value)
@@ -163,5 +163,31 @@ namespace BlogEngine.Core.Providers
         }
 
         #endregion
+
+        /// <summary>
+        /// Gets the physical path from a virtual path
+        /// </summary>
+        /// <param name="path">Virtual path</param>
+        /// <returns>Physical path</returns>
+        private static string GetPhysicalPath(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+                return path;
+
+            // If path already has a root, it's likely already a physical path
+            if (Path.IsPathRooted(path))
+                return path;
+
+            // Try to get base path from AppContext
+            var baseDirectory = AppContext.BaseDirectory;
+
+            // If path starts with ~, we'll replace it with the base path
+            if (path.StartsWith("~/"))
+            {
+                return Path.Combine(baseDirectory, path.Substring(2).TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+            }
+
+            return Path.Combine(baseDirectory, path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+        }
     }
 }

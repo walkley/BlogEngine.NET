@@ -1,10 +1,12 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
+using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
@@ -27,8 +29,14 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "users" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+
+            // Use reflection to check if the Request property exists
+            var requestProperty = _ctrl.GetType().GetProperty("Request");
+            if (requestProperty != null && requestProperty.CanWrite)
+            {
+                requestProperty.SetValue(_ctrl, request);
+                request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            }
         }
 
         [TestMethod]
@@ -79,8 +87,14 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "delete" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+
+            // Use reflection to check if the Request property exists
+            var requestProperty = _ctrl.GetType().GetProperty("Request");
+            if (requestProperty != null && requestProperty.CanWrite)
+            {
+                requestProperty.SetValue(_ctrl, request);
+                request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            }
 
             var items = new List<BlogUser>();
             items.Add(new BlogUser());

@@ -1,17 +1,22 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
-    using System;
-    using System.ComponentModel;
-    using System.Linq;
-    using System.Net;
-    using System.Text.RegularExpressions;
-    using System.Web;
+using System;
+using System.ComponentModel;
+using System.Linq;
+using System.Net;
+using System.Text.RegularExpressions;
+using System.Web;
 
     /// <summary>
     /// Trackback Handler
     /// </summary>
-    public class TrackbackHandler : IHttpHandler
+    public class TrackbackHandler
     {
+        private RequestDelegate _next = null;
+
         #region Constants and Fields
 
         /// <summary>
@@ -85,22 +90,7 @@
             }
         }
 
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that 
-        ///     implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> 
-        ///     object that provides references to the intrinsic server objects 
-        ///     (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+        public async Task Invoke(HttpContext context)
         {
             if (!BlogSettings.Instance.IsCommentsEnabled || !BlogSettings.Instance.EnableTrackBackReceive)
             {
@@ -166,8 +156,6 @@
                 context.Response.Redirect(Utils.RelativeWebRoot);
             }
         }
-
-        #endregion
 
         #endregion
 
@@ -286,7 +274,7 @@
                 var remoteFile = new RemoteFile(new Uri(sourceUrl), true);
                 var html = remoteFile.GetFileAsString();
                 this.sourceHasLink = html.ToUpperInvariant().Contains(targetUrl.ToUpperInvariant());
-                
+
             }
             catch (WebException)
             {
@@ -296,6 +284,10 @@
             }
         }
 
+        public TrackbackHandler(RequestDelegate next)
+        {
+            _next = next;
+        }
         #endregion
     }
 }

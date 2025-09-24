@@ -1,11 +1,11 @@
-﻿using System.Web.UI;
+using Microsoft.AspNetCore.Components;
 
 namespace BlogEngine.Core.Web.Controls
 {
     /// <summary>
     /// Post navigation base
     /// </summary>
-    public class PostNavigationBase : UserControl
+    public class PostNavigationBase : ComponentBase
     {
         Post next
         {
@@ -30,15 +30,15 @@ namespace BlogEngine.Core.Web.Controls
         /// <summary>
         /// Next post relative url
         /// </summary>
-        public string NextPostUrl 
+        public string NextPostUrl
         {
-            get 
+            get
             {
                 if (next == null)
                     return string.Empty;
 
                 return next.RelativeLink;
-            } 
+            }
         }
 
         /// <summary>

@@ -1,10 +1,169 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.Collections.Specialized;
-    using System.Configuration;
-    using System.Configuration.Provider;
-    using System.Web.Security;
+using System;
+using System.Collections.Specialized;
+using System.Configuration;
+using System.Configuration.Provider;
+using Microsoft.AspNetCore.Identity;
+using System.Collections.Generic;
+
+    /// <summary>
+    /// Replacement for System.Web.Security.MembershipPasswordFormat
+    /// </summary>
+    public enum MembershipPasswordFormat
+    {
+        /// <summary>
+        /// Clear text password
+        /// </summary>
+        Clear = 0,
+
+        /// <summary>
+        /// Hashed password
+        /// </summary>
+        Hashed = 1,
+
+        /// <summary>
+        /// Encrypted password
+        /// </summary>
+        Encrypted = 2
+    }
+
+    /// <summary>
+    /// Replacement for System.Web.Security.MembershipUser
+    /// </summary>
+    public class MembershipUser
+    {
+        /// <summary>
+        /// Gets or sets the name of the provider for the membership user.
+        /// </summary>
+        public string ProviderName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the user name for the membership user.
+        /// </summary>
+        public string UserName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the provider-specific user identifier for the membership user.
+        /// </summary>
+        public object ProviderUserKey { get; set; }
+
+        /// <summary>
+        /// Gets or sets the e-mail address for the membership user.
+        /// </summary>
+        public string Email { get; set; }
+
+        /// <summary>
+        /// Gets or sets the password question for the membership user.
+        /// </summary>
+        public string PasswordQuestion { get; set; }
+
+        /// <summary>
+        /// Gets or sets a user comment.
+        /// </summary>
+        public string Comment { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether the membership user can be authenticated.
+        /// </summary>
+        public bool IsApproved { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether the membership user is locked out.
+        /// </summary>
+        public bool IsLockedOut { get; set; }
+
+        /// <summary>
+        /// Gets or sets the date and time when the membership user was created.
+        /// </summary>
+        public DateTime CreationDate { get; set; }
+
+        /// <summary>
+        /// Gets or sets the date and time when the user was last authenticated.
+        /// </summary>
+        public DateTime LastLoginDate { get; set; }
+
+        /// <summary>
+        /// Gets or sets the date and time when the user was last authenticated or accessed the application.
+        /// </summary>
+        public DateTime LastActivityDate { get; set; }
+
+        /// <summary>
+        /// Gets or sets the date and time when the membership user's password was last updated.
+        /// </summary>
+        public DateTime LastPasswordChangedDate { get; set; }
+
+        /// <summary>
+        /// Gets or sets the date and time when the membership user was last locked out.
+        /// </summary>
+        public DateTime LastLockoutDate { get; set; }
+
+        /// <summary>
+        /// Initializes a new instance of the MembershipUser class.
+        /// </summary>
+        public MembershipUser()
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the MembershipUser class.
+        /// </summary>
+        public MembershipUser(
+            string providerName,
+            string userName,
+            object providerUserKey,
+            string email,
+            string passwordQuestion,
+            string comment,
+            bool isApproved,
+            bool isLockedOut,
+            DateTime creationDate,
+            DateTime lastLoginDate,
+            DateTime lastActivityDate,
+            DateTime lastPasswordChangedDate,
+            DateTime lastLockoutDate)
+        {
+            this.ProviderName = providerName;
+            this.UserName = userName;
+            this.ProviderUserKey = providerUserKey;
+            this.Email = email;
+            this.PasswordQuestion = passwordQuestion;
+            this.Comment = comment;
+            this.IsApproved = isApproved;
+            this.IsLockedOut = isLockedOut;
+            this.CreationDate = creationDate;
+            this.LastLoginDate = lastLoginDate;
+            this.LastActivityDate = lastActivityDate;
+            this.LastPasswordChangedDate = lastPasswordChangedDate;
+            this.LastLockoutDate = lastLockoutDate;
+        }
+    }
+
+    /// <summary>
+    /// Replacement for System.Web.Security.MembershipUserCollection
+    /// </summary>
+    public class MembershipUserCollection : List<MembershipUser>
+    {
+    }
+
+    /// <summary>
+    /// Replacement for System.Web.Security.MembershipCreateStatus
+    /// </summary>
+    public enum MembershipCreateStatus
+    {
+        Success = 0,
+        InvalidUserName = 1,
+        InvalidPassword = 2,
+        InvalidQuestion = 3,
+        InvalidAnswer = 4,
+        InvalidEmail = 5,
+        DuplicateUserName = 6,
+        DuplicateEmail = 7,
+        UserRejected = 8,
+        InvalidProviderUserKey = 9,
+        DuplicateProviderUserKey = 10,
+        ProviderError = 11
+    }
 
     /// <summary>
     /// Generic Db Membership Provider
@@ -822,7 +981,7 @@
         private MembershipUser GetMembershipUser(string userName, string email, DateTime lastLogin)
         {
             var user = new MembershipUser(
-                this.Name, // Provider name
+                this.applicationName, // Provider name
                 userName, // Username
                 userName, // providerUserKey
                 email, // Email

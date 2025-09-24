@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
@@ -11,6 +11,7 @@ using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
 using System.Web.Http.Routing;
+using System.Reflection;
 
 namespace BlogEngine.Tests.WebApi
 {
@@ -29,9 +30,13 @@ namespace BlogEngine.Tests.WebApi
             var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "categories" } });
 
-            _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            var controllerContextProperty = typeof(CategoriesController).GetProperty("ControllerContext", BindingFlags.Public | BindingFlags.Instance);
+            controllerContextProperty?.SetValue(_ctrl, new HttpControllerContext(config, routeData, request));
+
+            var requestProperty = typeof(CategoriesController).GetProperty("Request", BindingFlags.Public | BindingFlags.Instance);
+            requestProperty?.SetValue(_ctrl, request);
+
+            request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
         }
 
         [TestMethod]
@@ -86,9 +91,13 @@ namespace BlogEngine.Tests.WebApi
             var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "delete" } });
 
-            _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            var controllerContextProperty = typeof(CategoriesController).GetProperty("ControllerContext", BindingFlags.Public | BindingFlags.Instance);
+            controllerContextProperty?.SetValue(_ctrl, new HttpControllerContext(config, routeData, request));
+
+            var requestProperty = typeof(CategoriesController).GetProperty("Request", BindingFlags.Public | BindingFlags.Instance);
+            requestProperty?.SetValue(_ctrl, request);
+
+            request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
 
             var items = new List<CategoryItem>();
             items.Add(new CategoryItem()

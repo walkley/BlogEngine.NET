@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
@@ -29,8 +29,20 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "roles" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+
+            // Get the Request property via reflection
+            var requestProperty = _ctrl.GetType().GetProperty("Request");
+            if (requestProperty != null)
+            {
+                requestProperty.SetValue(_ctrl, request);
+
+                // Now get the Request object and set its properties
+                var requestObj = requestProperty.GetValue(_ctrl) as HttpRequestMessage;
+                if (requestObj != null)
+                {
+                    requestObj.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+                }
+            }
         }
 
         [TestMethod]
@@ -84,8 +96,20 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "delete" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+
+            // Get the Request property via reflection
+            var requestProperty = _ctrl.GetType().GetProperty("Request");
+            if (requestProperty != null)
+            {
+                requestProperty.SetValue(_ctrl, request);
+
+                // Now get the Request object and set its properties
+                var requestObj = requestProperty.GetValue(_ctrl) as HttpRequestMessage;
+                if (requestObj != null)
+                {
+                    requestObj.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+                }
+            }
 
             var items = new List<RoleItem>();
             items.Add(new RoleItem());

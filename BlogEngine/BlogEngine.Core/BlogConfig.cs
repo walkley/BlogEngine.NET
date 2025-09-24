@@ -1,5 +1,5 @@
-﻿using System;
-using System.Web.Configuration;
+using System;
+using System.Configuration;
 
 namespace BlogEngine.Core
 {
@@ -27,14 +27,14 @@ namespace BlogEngine.Core
                 if (BlogSettings.Instance.RemoveExtensionsFromUrls)
                     return "";
 
-                return _fileExtension ?? (_fileExtension = WebConfigurationManager.AppSettings["BlogEngine.FileExtension"] ?? ".aspx");
+                return _fileExtension ?? (_fileExtension = ConfigurationManager.AppSettings["BlogEngine.FileExtension"] ?? ".aspx");
             }
         }
 
         #endregion
 
         #region VirtualPath
-        
+
         private static string _virtualPath;
 
         /// <summary>
@@ -44,7 +44,7 @@ namespace BlogEngine.Core
         {
             get
             {
-                return _virtualPath?? (_virtualPath = WebConfigurationManager.AppSettings["BlogEngine.VirtualPath"] ?? "~/");
+                return _virtualPath?? (_virtualPath = ConfigurationManager.AppSettings["BlogEngine.VirtualPath"] ?? "~/");
             }
         }
         #endregion
@@ -60,7 +60,7 @@ namespace BlogEngine.Core
         {
             get
             {
-                return _mobileServices ?? (_mobileServices = WebConfigurationManager.AppSettings["BlogEngine.MobileDevices"] ??
+                return _mobileServices ?? (_mobileServices = ConfigurationManager.AppSettings["BlogEngine.MobileDevices"] ??
                     @"(iemobile|iphone|ipod|android|nokia|sonyericsson|blackberry|samsung|sec\-|windows ce|motorola|mot\-|up.b|midp\-)");
             }
         }
@@ -78,7 +78,7 @@ namespace BlogEngine.Core
         {
             get
             {
-                return _reservedBlogNames ?? (_reservedBlogNames = WebConfigurationManager.AppSettings["BlogEngine.ReservedBlogNames"] ?? @"(account|admin|api|app_code|app_data|app_globalresources|bin|content|editors|modules|pics|scripts|setup|templates|tests|themes|user controls|widgets|post|page|category|author|tag|calendar)");
+                return _reservedBlogNames ?? (_reservedBlogNames = ConfigurationManager.AppSettings["BlogEngine.ReservedBlogNames"] ?? @"(account|admin|api|app_code|app_data|app_globalresources|bin|content|editors|modules|pics|scripts|setup|templates|tests|themes|user controls|widgets|post|page|category|author|tag|calendar)");
             }
         }
 
@@ -99,9 +99,9 @@ namespace BlogEngine.Core
             get
             {
                 return _storageLocation?? (
-                _storageLocation = string.IsNullOrEmpty(WebConfigurationManager.AppSettings["StorageLocation"])
+                _storageLocation = string.IsNullOrEmpty(ConfigurationManager.AppSettings["StorageLocation"])
                            ? DefaultStorageLocation
-                           : WebConfigurationManager.AppSettings["StorageLocation"]);
+                           : ConfigurationManager.AppSettings["StorageLocation"]);
             }
         }
 
@@ -118,7 +118,7 @@ namespace BlogEngine.Core
         {
             get
             {
-                return _blogInstancesFolderName ?? (_blogInstancesFolderName = WebConfigurationManager.AppSettings["BlogInstancesFolderName"] ?? "blogs");
+                return _blogInstancesFolderName ?? (_blogInstancesFolderName = ConfigurationManager.AppSettings["BlogInstancesFolderName"] ?? "blogs");
             }
         }
 
@@ -135,7 +135,7 @@ namespace BlogEngine.Core
         {
             get
             {
-                return _administrativeRole ?? (_administrativeRole = WebConfigurationManager.AppSettings["BlogEngine.AdminRole"] ?? "administrators");
+                return _administrativeRole ?? (_administrativeRole = ConfigurationManager.AppSettings["BlogEngine.AdminRole"] ?? "administrators");
             }
         }
         #endregion
@@ -151,7 +151,7 @@ namespace BlogEngine.Core
         {
             get
             {
-                return _anonymousRole ?? (_anonymousRole = WebConfigurationManager.AppSettings["BlogEngine.AnonymousRole"] ?? "Anonymous");
+                return _anonymousRole ?? (_anonymousRole = ConfigurationManager.AppSettings["BlogEngine.AnonymousRole"] ?? "Anonymous");
             }
         }
 
@@ -168,7 +168,7 @@ namespace BlogEngine.Core
         {
             get
             {
-                return _editorsRole ?? (_editorsRole = WebConfigurationManager.AppSettings["BlogEngine.EditorsRole"] ?? "Editors");
+                return _editorsRole ?? (_editorsRole = ConfigurationManager.AppSettings["BlogEngine.EditorsRole"] ?? "Editors");
             }
         }
 
@@ -206,7 +206,7 @@ namespace BlogEngine.Core
         {
             get
             {
-                var tmp = WebConfigurationManager.AppSettings["BlogEngine.GenericPageSize"];
+                var tmp = ConfigurationManager.AppSettings["BlogEngine.GenericPageSize"];
                 if (!string.IsNullOrEmpty(tmp))
                     _genericPageSize = int.Parse(tmp);
 
@@ -228,7 +228,7 @@ namespace BlogEngine.Core
             {
                 if (_singleSignOn == null)
                 {
-                    string setting = WebConfigurationManager.AppSettings["BlogEngine.SingleSignOn"] ?? "false";
+                    string setting = ConfigurationManager.AppSettings["BlogEngine.SingleSignOn"] ?? "false";
 
                     if (!string.IsNullOrEmpty(setting))
                     {
@@ -257,7 +257,7 @@ namespace BlogEngine.Core
         {
             get
             {
-                return _siteMapUrlSet ?? (_siteMapUrlSet = WebConfigurationManager.AppSettings["BlogEngine.SiteMapUrlSet"] 
+                return _siteMapUrlSet ?? (_siteMapUrlSet = ConfigurationManager.AppSettings["BlogEngine.SiteMapUrlSet"]
                     ?? "http://www.sitemaps.org/schemas/sitemap/0.9");
             }
         }
@@ -273,9 +273,9 @@ namespace BlogEngine.Core
         {
             get
             {
-                return string.IsNullOrEmpty(WebConfigurationManager.AppSettings["BlogEngine.DefaultEditor"])
+                return string.IsNullOrEmpty(ConfigurationManager.AppSettings["BlogEngine.DefaultEditor"])
                     ? "~/admin/editors/tinymce/editor.cshtml"
-                    : WebConfigurationManager.AppSettings["BlogEngine.DefaultEditor"];
+                    : ConfigurationManager.AppSettings["BlogEngine.DefaultEditor"];
             }
         }
         #endregion
@@ -289,9 +289,9 @@ namespace BlogEngine.Core
         {
             get
             {
-                return string.IsNullOrEmpty(WebConfigurationManager.AppSettings["BlogEngine.GalleryFeedUrl"])
+                return string.IsNullOrEmpty(ConfigurationManager.AppSettings["BlogEngine.GalleryFeedUrl"])
                     ? "http://dnbe.net/v01/nuget"
-                    : WebConfigurationManager.AppSettings["BlogEngine.GalleryFeedUrl"];
+                    : ConfigurationManager.AppSettings["BlogEngine.GalleryFeedUrl"];
             }
         }
         #endregion
@@ -305,9 +305,9 @@ namespace BlogEngine.Core
         {
             get
             {
-                return string.IsNullOrEmpty(WebConfigurationManager.AppSettings["BlogEngine.UsageScenario"])
+                return string.IsNullOrEmpty(ConfigurationManager.AppSettings["BlogEngine.UsageScenario"])
                     ? "singleblog"
-                    : WebConfigurationManager.AppSettings["BlogEngine.UsageScenario"];
+                    : ConfigurationManager.AppSettings["BlogEngine.UsageScenario"];
             }
         }
         #endregion

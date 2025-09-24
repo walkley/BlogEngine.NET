@@ -1,15 +1,90 @@
-﻿using BlogEngine.Core.Packaging;
+using BlogEngine.Core.Packaging;
 
 namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Collections.Specialized;
-    using System.Configuration.Provider;
-    using System.Web.Configuration;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Configuration.Provider;
+using Microsoft.Extensions.Configuration;
+using System.Reflection;
 
-    using BlogEngine.Core.DataStore;
-    using BlogEngine.Core.FileSystem;   
+using BlogEngine.Core.DataStore;
+using BlogEngine.Core.FileSystem;
+
+    /// <summary>
+    /// Helper class for instantiating providers from configuration
+    /// </summary>
+    internal static class ProvidersHelper
+    {
+        /// <summary>
+        /// Instantiates providers from configuration
+        /// </summary>
+        /// <param name="providerConfigs">Provider configurations from appsettings.json</param>
+        /// <param name="providers">Provider collection</param>
+        /// <param name="providerType">Provider type</param>
+        public static void InstantiateProviders(
+            IConfigurationSection providerConfigs,
+            ProviderCollection providers,
+            Type providerType)
+        {
+            foreach (var providerConfig in providerConfigs.GetChildren())
+            {
+                try
+                {
+                    string name = providerConfig["name"] ?? providerConfig.Key;
+                    string typeName = providerConfig["type"];
+
+                    if (string.IsNullOrEmpty(typeName))
+                    {
+                        throw new ArgumentException($"Type is not specified for provider {name}");
+                    }
+
+                    Type type = Type.GetType(typeName);
+                    if (type == null)
+                    {
+                        throw new ArgumentException($"Could not load provider type: {typeName}");
+                    }
+
+                    if (!providerType.IsAssignableFrom(type))
+                    {
+                        throw new ArgumentException(
+                            $"Provider must implement or inherit from {providerType.FullName}");
+                    }
+
+                    ProviderBase provider = (ProviderBase)Activator.CreateInstance(type);
+
+                    // Build a parameters dictionary from configuration
+                    NameValueCollection parameters = new NameValueCollection();
+                    foreach (var param in providerConfig.GetChildren())
+                    {
+                        if (param.Key != "name" && param.Key != "type")
+                        {
+                            parameters[param.Key] = param.Value;
+                        }
+                    }
+
+                    // Initialize the provider if it has an Initialize method
+                    MethodInfo initMethod = type.GetMethod("Initialize",
+                        BindingFlags.Public | BindingFlags.Instance,
+                        null,
+                        new Type[] { typeof(string), typeof(NameValueCollection) },
+                        null);
+
+                    if (initMethod != null)
+                    {
+                        initMethod.Invoke(provider, new object[] { name, parameters });
+                    }
+
+                    providers.Add(provider);
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidOperationException($"Error instantiating provider from configuration", ex);
+                }
+            }
+        }
+    }
 
     /// <summary>
     /// The proxy class for communication between
@@ -261,14 +336,14 @@ namespace BlogEngine.Core.Providers
         /// Returns a dictionary representing rights and the roles that allow them.
         /// </summary>
         /// <returns>
-        /// 
+        ///
         /// The key must be a string of the name of the Rights enum of the represented Right.
         /// The value must be an IEnumerable of strings that includes only the role names of
         /// roles the right represents.
-        /// 
+        ///
         /// Inheritors do not need to worry about verifying that the keys and values are valid.
         /// This is handled in the Right class.
-        /// 
+        ///
         /// </returns>
         public static IDictionary<string, IEnumerable<string>> FillRights()
         {
@@ -930,9 +1005,14 @@ namespace BlogEngine.Core.Providers
                     // Do this again to make sure _provider is still null
                     if (_provider == null)
                     {
-                        // Get a reference to the <blogProvider> section
-                        var section =
-                            (BlogProviderSection)WebConfigurationManager.GetSection("BlogEngine/blogProvider");
+// Get a reference to the <blogProvider> section using ConfigurationManager
+                        var configuration = new ConfigurationBuilder().AddJsonFile("appsettings.json", optional: true).Build();
+                        var section = configuration.GetSection("BlogEngine:blogProvider").Get<BlogProviderSection>();
+
+                        if (section == null)
+                        {
+                            throw new ProviderException("Unable to load BlogEngine/blogProvider section from configuration");
+                        }
 
                         // Load registered providers and point _provider
                         // to the default provider
@@ -953,7 +1033,13 @@ namespace BlogEngine.Core.Providers
                 {
                     if (_fileStorageProvider == null)
                     {
-                        var section = (BlogFileSystemProviderSection)WebConfigurationManager.GetSection("BlogEngine/blogFileSystemProvider");
+                        var configuration = new ConfigurationBuilder().AddJsonFile("appsettings.json", optional: true).Build();
+                        var section = configuration.GetSection("BlogEngine:blogFileSystemProvider").Get<BlogFileSystemProviderSection>();
+
+                        if (section == null)
+                        {
+                            throw new ProviderException("Unable to load BlogEngine/blogFileSystemProvider section from configuration");
+                        }
                         _fileProviders = new BlogFileSystemProviderCollection();
                         ProvidersHelper.InstantiateProviders(section.Providers, _fileProviders, typeof(BlogFileSystemProvider));
                         _fileStorageProvider = _fileProviders[section.DefaultProvider];

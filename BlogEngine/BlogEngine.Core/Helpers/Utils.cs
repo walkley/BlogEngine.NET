@@ -1,28 +1,31 @@
-﻿namespace BlogEngine.Core
+using System.Text.Json;
+
+namespace BlogEngine.Core
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Globalization;
-    using System.IO;
-    using System.Linq;
-    using System.Net;
-    using System.Net.Mail;
-    using System.Reflection;
-    using System.Security;
-    using System.Security.Cryptography;
-    using System.Text;
-    using System.Text.RegularExpressions;
-    using System.Threading;
-    using System.Web;
-    using System.Web.Configuration;
-    using System.Web.UI;
-    using System.Web.UI.WebControls;
-    using System.Web.UI.HtmlControls;
-    using System.Xml;
-    using System.DirectoryServices;
-    using BlogEngine.Core.Web.Controls;
-    using BlogEngine.Core.Web.Extensions;
-    using System.Net.Sockets;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Mail;
+using System.Reflection;
+using System.Security;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using System.Xml;
+using System.DirectoryServices;
+using BlogEngine.Core.Web.Controls;
+using BlogEngine.Core.Web.Extensions;
+using System.Net.Sockets;
+using HttpContext = Microsoft.AspNetCore.Http.HttpContext;
+using Microsoft.Extensions.Configuration;
 
     /// <summary>
     /// Utilities for the entire solution to use.
@@ -118,7 +121,7 @@
 
         /// <summary>
         ///     Gets the relative URL of the blog feed. If a Feedburner username
-        ///     is entered in the admin settings page, it will return the 
+        ///     is entered in the admin settings page, it will return the
         ///     absolute Feedburner URL to the feed.
         /// </summary>
         public static string FeedUrl
@@ -352,24 +355,17 @@
         /// <summary>
         /// Selects a listitem by value, case insensitively.
         /// </summary>
-        /// <param name="control">The ListControl</param>
+        /// <param name="control">The SelectList</param>
         /// <param name="value">The value to select</param>
-        /// <returns>The ListItem found and selected</returns>
-        public static ListItem SelectListItemByValue(ListControl control, string value)
+        /// <returns>The SelectListItem found and selected</returns>
+        public static SelectListItem SelectListItemByValue(SelectList control, string value)
         {
-            control.ClearSelection();
-            control.SelectedIndex = -1;
-
-            foreach (ListItem li in control.Items)
+            var selectedItem = control.Where(x => string.Equals(x.Value, value, StringComparison.OrdinalIgnoreCase)).FirstOrDefault();
+            if (selectedItem != null)
             {
-                if (string.Equals(value, li.Value, StringComparison.OrdinalIgnoreCase))
-                {
-                    li.Selected = true;
-                    return li;
-                }
+                selectedItem.Selected = true;
             }
-
-            return null;
+            return selectedItem;
         }
 
         /// <summary>
@@ -379,15 +375,12 @@
         /// <returns></returns>
         public static string ConvertToJson(object obj)
         {
-            return new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(obj);
+            return JsonSerializer.Serialize(obj);
         }
 
         /// <summary>
         /// Adds a JavaScript reference to the HTML head tag.
         /// </summary>
-        /// <param name="page">
-        /// The page to add the JavaScript include to.
-        /// </param>
         /// <param name="url">
         /// The url string.
         /// </param>
@@ -397,45 +390,41 @@
         /// <param name="addDeferAttribute">
         /// The add Defer Attribute.
         /// </param>
-        public static void AddJavaScriptInclude(System.Web.UI.Page page, string url, bool placeInBottom = false, bool addDeferAttribute = false)
+        public static void AddJavaScriptInclude(string url, bool placeInBottom = false, bool addDeferAttribute = false)
         {
-            if (placeInBottom)
+            // This method has been adapted for ASP.NET Core
+            // In ASP.NET Core, script management is typically done through the _Layout.cshtml or through TagHelpers
+            // This implementation creates script tags but client code would need to retrieve and render them
+
+            var deferAttr = (addDeferAttribute ? " defer=\"defer\"" : string.Empty);
+            var script = $"<script type=\"text/javascript\"{deferAttr} src=\"{url}\"></script>";
+
+            // Store the script in a static collection for later retrieval
+            // In real application, you'd implement proper script management through ViewBag or similar mechanism
+            if (!ScriptCollection.ContainsKey(url))
             {
-                var deferAttr = (addDeferAttribute ? " defer=\"defer\"" : string.Empty);
-                var script = $"<script type=\"text/javascript\"{deferAttr} src=\"{url}\"></script>";
-                page.ClientScript.RegisterStartupScript(page.GetType(), url.GetHashCode().ToString(), script);
-            }
-            else
-            {
-                var script = new HtmlGenericControl("script");
-                script.Attributes["type"] = "text/javascript";
-                script.Attributes["src"] = url;
-                if (addDeferAttribute)
-                {
-                    script.Attributes["defer"] = "defer";
-                }
-
-                string itemsKey = "next-script-insert-position";
-                HttpContext context = HttpContext.Current;
-
-                // Inserting scripts in the beginning of the HEAD tag so any user
-                // scripts that may rely on our scripts (jQuery, etc) have these
-                // scripts available to them.  Also maintaining order so subsequent
-                // scripts are added after scripts we already added.
-
-                int? nextInsertPosition = context == null ? null : context.Items[itemsKey] as int?;
-                if (!nextInsertPosition.HasValue) { nextInsertPosition = 0; }
-
-                page.Header.Controls.AddAt(nextInsertPosition.Value, script);
-                if (context != null) { context.Items[itemsKey] = ++nextInsertPosition; }
+                ScriptCollection.Add(url, script);
             }
         }
 
         /// <summary>
-        /// This method returns all code assemblies in app_code
-        ///     If app_code has subdirectories for c#, vb.net etc
-        ///     Each one will come back as a separate assembly
-        ///     So we can support extensions in multiple languages
+        /// Collection to store scripts
+        /// </summary>
+        private static Dictionary<string, string> ScriptCollection = new Dictionary<string, string>();
+
+        /// <summary>
+        /// Gets all registered scripts
+        /// </summary>
+        /// <returns>Collection of script tags</returns>
+        public static IEnumerable<string> GetRegisteredScripts()
+        {
+            return ScriptCollection.Values;
+        }
+
+        /// <summary>
+        /// This method returns all code assemblies in the application's bin directory
+        /// In ASP.NET Core, App_Code compilation is not supported the same way as in ASP.NET Framework
+        /// Instead, this method looks for assemblies in the bin directory
         /// </summary>
         /// <returns>
         /// List of code assemblies
@@ -443,32 +432,14 @@
         public static IEnumerable<Assembly> CodeAssemblies()
         {
             var codeAssemblies = new List<Assembly>();
-            CompilationSection s = null;
-            var assemblyName = "__code";
+
+            // In ASP.NET Core, dynamic compilation from App_Code is not supported in the same way
+            // We'll focus on finding compiled assemblies instead
+
             try
             {
-                try
-                {
-                    s = (CompilationSection)WebConfigurationManager.GetSection("system.web/compilation");
-                }
-                catch (SecurityException)
-                {
-                    // No read permissions on web.config due to the trust level (must be High or Full)
-                }
-
-                if (s != null && s.CodeSubDirectories != null && s.CodeSubDirectories.Count > 0)
-                {
-                    for (var i = 0; i < s.CodeSubDirectories.Count; i++)
-                    {
-                        assemblyName = $"App_SubCode_{s.CodeSubDirectories[i].DirectoryName}";
-                        codeAssemblies.Add(Assembly.Load(assemblyName));
-                    }
-                }
-                else
-                {
-                    assemblyName = "App_Code";
-                    codeAssemblies.Add(Assembly.Load(assemblyName));
-                }
+                // Since App_Code is not supported in the same way in ASP.NET Core,
+                // we're skipping that part of the original implementation
             }
             catch (FileNotFoundException)
             {
@@ -695,7 +666,7 @@
         /// </returns>
         public static string GetSubDomain(Uri url)
         {
-           
+
             if (url.HostNameType == UriHostNameType.Dns)
             {
                 var host = url.Host;
@@ -739,71 +710,17 @@
         /// </summary>
         /// <param name="containerControl">The control that the user controls will be injected in to.</param>
         /// <param name="content">The string to parse for user controls.</param>
-        public static void InjectUserControls(System.Web.UI.Control containerControl, string content)
+        /// <remarks>
+        /// This method has been marked as obsolete as System.Web.UI.Control is not supported in .NET Core.
+/// Consider using ASP.NET Core Components instead.
+        /// </remarks>
+        [Obsolete("This method uses System.Web.UI.Control which is not supported in .NET Core. Use ASP.NET Core Components instead.")]
+        public static void InjectUserControls(object containerControl, string content)
         {
-            var currentPosition = 0;
-            var matches = BodyRegex.Matches(content);
-            var containerControls = containerControl.Controls;
-            var page = containerControl.Page;
-
-            foreach (Match match in matches)
-            {
-                // Add literal for content before custom tag should it exist.
-                if (match.Index > currentPosition)
-                {
-                    containerControls.Add(new LiteralControl(content.Substring(currentPosition, match.Index - currentPosition)));
-                }
-
-                // Now lets add our user control.
-                try
-                {
-                    var all = match.Groups[1].Value.Trim();
-                    Control usercontrol;
-
-                    if (!all.EndsWith(".ascx", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var index = all.IndexOf(".ascx", StringComparison.OrdinalIgnoreCase) + 5;
-                        usercontrol = page.LoadControl(all.Substring(0, index));
-
-                        var parameters = page.Server.HtmlDecode(all.Substring(index));
-                        var type = usercontrol.GetType();
-                        var paramCollection = parameters.Split(new[] { ";" }, StringSplitOptions.RemoveEmptyEntries);
-
-                        foreach (var param in paramCollection)
-                        {
-                            var paramSplit = param.Split('=');
-                            var name = paramSplit[0].Trim();
-                            var value = paramSplit[1].Trim();
-                            var property = type.GetProperty(name);
-                            property.SetValue(
-                                usercontrol,
-                                Convert.ChangeType(value, property.PropertyType, CultureInfo.InvariantCulture),
-                                null);
-                        }
-                    }
-                    else
-                    {
-                        usercontrol = page.LoadControl(all);
-                    }
-
-                    containerControls.Add(usercontrol);
-
-                    // Now we will update our position.
-                    // currentPosition = myMatch.Index + myMatch.Groups[0].Length;
-                }
-                catch (Exception)
-                {
-                    // Whoopss, can't load that control so lets output something that tells the developer that theres a problem.
-                    containerControls.Add(
-                        new LiteralControl($"ERROR - UNABLE TO LOAD CONTROL : {match.Groups[1].Value}"));
-                }
-
-                currentPosition = match.Index + match.Groups[0].Length;
-            }
-
-            // Finally we add any trailing static text.
-            containerControls.Add(
-                new LiteralControl(content.Substring(currentPosition, content.Length - currentPosition)));
+            // This method is no longer supported in .NET Core
+            // The implementation has been removed as System.Web.UI is not available
+            throw new PlatformNotSupportedException(
+                "InjectUserControls is not supported in .NET Core. Use ASP.NET Core Components instead.");
         }
 
         private static readonly Regex emailRegex = new Regex(
@@ -811,7 +728,7 @@
 
         private static readonly Regex validIpV4AddressRegex = new Regex(@"^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$", RegexOptions.IgnoreCase);
         private static readonly Regex validHostnameRegex = new Regex(@"^(([a-z]|[a-z][a-z0-9\-]*[a-z0-9])\.)*([a-z]|[a-z][a-z0-9\-]*[a-z0-9])$", RegexOptions.IgnoreCase);
-        
+
 
         /// <summary>
         /// Email address by user name
@@ -820,15 +737,17 @@
         /// <returns>Email Address</returns>
         public static string GetUserEmail(string userName)
         {
-            int count;
-            var userCollection = System.Web.Security.Membership.Provider.GetAllUsers(0, 999, out count);
-            var users = userCollection.Cast<System.Web.Security.MembershipUser>().ToList();
-            var user = users.FirstOrDefault(u => u.UserName.Equals(userName, StringComparison.OrdinalIgnoreCase));
+            // In ASP.NET Core, this would typically be done through dependency injection
+            // This is a fallback implementation that just returns the username
+            // In a real application, you should use UserManager<TUser> from ASP.NET Core Identity
 
-            if(user != null)
-            {
-                return user.Email;
-            }
+            // For proper implementation, inject and use UserManager in the calling service
+            // Example:
+            // private readonly UserManager<IdentityUser> _userManager;
+            // public MyService(UserManager<IdentityUser> userManager) { _userManager = userManager; }
+            // var user = await _userManager.FindByNameAsync(userName);
+            // return user?.Email ?? userName;
+
             return userName;
         }
 
@@ -908,7 +827,7 @@
             foreach (Assembly a in codeAssemblies)
             {
                 var types = a.GetTypes();
-                
+
                 Type extensionsAttribute = typeof(ExtensionAttribute);
 
                 sortedExtensions.AddRange(
@@ -1132,7 +1051,7 @@
                 var smtp = new SmtpClient(smtpServer);
 
                 // don't send credentials if a server doesn't require it,
-                // linux smtp servers don't like that 
+                // linux smtp servers don't like that
                 if (!string.IsNullOrEmpty(smtpUserName))
                 {
                     smtp.Credentials = new NetworkCredential(smtpUserName, smtpPassword);
@@ -1319,7 +1238,7 @@
 
             if (dir != null && Directory.Exists(dir))
             {
-                if (string.IsNullOrEmpty(file)) 
+                if (string.IsNullOrEmpty(file))
                     file = $"test{DateTime.Now.ToString("ddmmhhssss")}.txt";
 
                 try
@@ -1344,7 +1263,7 @@
         }
 
         /// <summary>
-        /// Recursively copies the contents of the source directory to the target directory, 
+        /// Recursively copies the contents of the source directory to the target directory,
         /// without exclusions.
         /// </summary>
         /// <param name="source">The source directory.</param>
@@ -1355,7 +1274,7 @@
         }
 
         /// <summary>
-        /// Recursively copies the contents of the source directory to the target directory, with 
+        /// Recursively copies the contents of the source directory to the target directory, with
         /// an optional list of directories to exclude.
         /// </summary>
         /// <param name="source">The source directory.</param>
@@ -1547,7 +1466,7 @@
 
             var readerSettings = new XmlReaderSettings
                 {
-                    MaxCharactersFromEntities = 1024, XmlResolver = new XmlSafeResolver() 
+                    MaxCharactersFromEntities = 1024, XmlResolver = new XmlSafeResolver()
                 };
 
             XmlDocument doc;
@@ -1563,7 +1482,7 @@
             {
                 return null;
             }
-            
+
             return doc;
         }
 

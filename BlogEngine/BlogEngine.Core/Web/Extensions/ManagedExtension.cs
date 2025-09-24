@@ -1,4 +1,4 @@
-﻿namespace BlogEngine.Core.Web.Extensions
+namespace BlogEngine.Core.Web.Extensions
 {
     using System;
     using System.Collections.Generic;
@@ -28,7 +28,7 @@
         #region Constructors and Destructors
 
         /// <summary>
-        ///     Initializes a new instance of the <see cref = "ManagedExtension" /> class. 
+        ///     Initializes a new instance of the <see cref = "ManagedExtension" /> class.
         ///     Default constructor required for serialization
         /// </summary>
         public ManagedExtension()
@@ -73,7 +73,7 @@
         public string AdminPage { get; set; }
 
         /// <summary>
-        ///     Gets or sets Extension Author. Will show up in the settings page, can be used as a 
+        ///     Gets or sets Extension Author. Will show up in the settings page, can be used as a
         ///     link to author's home page
         /// </summary>
         [XmlElement]
@@ -125,7 +125,7 @@
 
                         List<ExtensionSettings> newSets = GenericHelper<List<ExtensionSettings>>.Copy(
                             settings.Where(setItem => setItem.BlogId == primId || setItem.BlogId == null).ToList());
-                      
+
                         foreach (var setItem in newSets)
                         {
                             setItem.BlogId = Blog.CurrentInstance.Id;
@@ -249,7 +249,7 @@
             {
                 // update settings for sub-blog
                 foreach (var setItem in this.settings.Where(
-                    setItem => setItem.Name == extensionSettings.Name && 
+                    setItem => setItem.Name == extensionSettings.Name &&
                         setItem.BlogId == extensionSettings.BlogId))
                 {
                     this.settings.Remove(setItem);
@@ -263,7 +263,7 @@
                 extensionSettings.BlogId = primId;
 
                 foreach (var setItem in this.settings.Where(
-                    setItem => setItem.Name == extensionSettings.Name && 
+                    setItem => setItem.Name == extensionSettings.Name &&
                         (setItem.BlogId == primId || setItem.BlogId == null)))
                 {
                     this.settings.Remove(setItem);
@@ -271,7 +271,7 @@
                 }
             }
             settings.Add(extensionSettings);
-           
+
 			this.settings.Sort((s1, s2) => string.Compare(s1.Index.ToString(), s2.Index.ToString()));
         }
 
@@ -325,13 +325,8 @@
         /// <returns>New object, as oppose to object reference</returns>
         public static T Copy(object objectToCopy)
         {
-            using (MemoryStream memoryStream = new MemoryStream())
-            {
-                BinaryFormatter binaryFormatter = new BinaryFormatter();
-                binaryFormatter.Serialize(memoryStream, objectToCopy);
-                memoryStream.Seek(0, SeekOrigin.Begin);
-                return (T)binaryFormatter.Deserialize(memoryStream);
-            }
+            string json = Newtonsoft.Json.JsonConvert.SerializeObject(objectToCopy);
+            return Newtonsoft.Json.JsonConvert.DeserializeObject<T>(json);
         }
     }
 }

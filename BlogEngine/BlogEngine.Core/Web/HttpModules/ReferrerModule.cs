@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpModules
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpModules
 {
     using System;
     using System.Collections;
@@ -9,8 +13,9 @@
     /// <summary>
     /// Referrer Module
     /// </summary>
-    public class ReferrerModule : IHttpModule
+    public class ReferrerModule
     {
+        RequestDelegate _next = null;
         #region Constants and Fields
 
         // private static string _Folder = HttpContext.Current.Server.MapPath("~/App_Data/log/");
@@ -46,27 +51,20 @@
         #region IHttpModule
 
         /// <summary>
-        /// Disposes of the resources (other than memory) used by the 
+        /// Disposes of the resources (other than memory) used by the
         ///     module that implements <see cref="T:System.Web.IHttpModule"></see>.
         /// </summary>
         public void Dispose()
         {
             // Nothing to dispose.
         }
-
-        /// <summary>
-        /// Initializes a module and prepares it to handle requests.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpApplication"></see> that 
-        ///     provides access to the methods, properties, and events common to all application 
-        ///     objects within an ASP.NET application
-        /// </param>
+        /*
+        // This method is used to register events.
         public void Init(HttpApplication context)
         {
             context.EndRequest += ContextBeginRequest;
         }
-
+        */
         #endregion
 
         #endregion
@@ -234,7 +232,10 @@
                     });
             }
         }
-
+        public ReferrerModule(RequestDelegate next)
+        {
+            _next = next;
+        }
         #endregion
     }
 }

@@ -1,10 +1,57 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Security;
 using System.Reflection;
+using Microsoft.AspNetCore.Identity;
+
+// Compatibility shim for System.Web.Security.Roles
+namespace System.Web.Security
+{
+    /// <summary>
+    /// Compatibility shim for legacy Roles functionality
+    /// </summary>
+    public static class Roles
+    {
+        private static readonly List<string> _roles = new List<string>();
+        private static readonly Dictionary<string, List<string>> _userRoles = new Dictionary<string, List<string>>();
+
+        public static bool RoleExists(string roleName)
+        {
+            return _roles.Contains(roleName);
+        }
+
+        public static void CreateRole(string roleName)
+        {
+            if (!_roles.Contains(roleName))
+                _roles.Add(roleName);
+        }
+
+        public static void DeleteRole(string roleName)
+        {
+            _roles.Remove(roleName);
+            foreach (var userRoles in _userRoles.Values)
+            {
+                userRoles.Remove(roleName);
+            }
+        }
+
+        public static bool IsUserInRole(string username, string roleName)
+        {
+            if (_userRoles.TryGetValue(username, out List<string> roles))
+            {
+                return roles.Contains(roleName);
+            }
+            return false;
+        }
+
+        public static string[] GetAllRoles()
+        {
+            return _roles.ToArray();
+        }
+    }
+}
 
 namespace BlogEngine.Core.Data
 {
@@ -31,7 +78,7 @@ namespace BlogEngine.Core.Data
             if (string.IsNullOrEmpty(filter)) filter = "1 == 1";
             if (string.IsNullOrEmpty(order)) order = "RoleName";
 
-            roles.AddRange(System.Web.Security.Roles.GetAllRoles().Select(r => new RoleItem 
+            roles.AddRange(System.Web.Security.Roles.GetAllRoles().Select(r => new RoleItem
                 { RoleName = r, IsSystemRole = Security.IsSystemRole(r) }));
 
             roles.Sort((r1, r2) => string.Compare(r1.RoleName, r2.RoleName));
@@ -169,7 +216,7 @@ namespace BlogEngine.Core.Data
                         }
                     }
 
-                    var category = rightDetails == null ? RightCategory.General : rightDetails.Category;             
+                    var category = rightDetails == null ? RightCategory.General : rightDetails.Category;
 
                     var group = groups.FirstOrDefault(g => g.Title == category.ToString());
 
@@ -210,12 +257,12 @@ namespace BlogEngine.Core.Data
 
             roles.AddRange(System.Web.Security.Roles.GetAllRoles()
                 .Where(r => r != "Anonymous")
-                .Select(r => new Data.Models.RoleItem { 
-                    RoleName = r, 
-                    IsSystemRole = Security.IsSystemRole(r), 
-                    IsChecked = Roles.IsUserInRole(id, r) 
-                })); 
-           
+                .Select(r => new Data.Models.RoleItem {
+                    RoleName = r,
+                    IsSystemRole = Security.IsSystemRole(r),
+                    IsChecked = Roles.IsUserInRole(id, r)
+                }));
+
             roles.Sort((r1, r2) => string.Compare(r1.RoleName, r2.RoleName));
 
             return roles;

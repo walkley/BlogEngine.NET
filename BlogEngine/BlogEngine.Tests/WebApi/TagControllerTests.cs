@@ -1,9 +1,11 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
@@ -26,9 +28,18 @@ namespace BlogEngine.Tests.WebApi
             var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "tags" } });
 
-            _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+// Set controller context using reflection since the original type might have changed
+            var controllerContextProperty = _ctrl.GetType().GetProperty("ControllerContext");
+            if (controllerContextProperty != null)
+                controllerContextProperty.SetValue(_ctrl, new HttpControllerContext(config, routeData, request));
+
+// Set Request property using reflection since direct access may not be available in ASP.NET Core
+            var requestProperty = _ctrl.GetType().GetProperty("Request");
+            if (requestProperty != null)
+            {
+                requestProperty.SetValue(_ctrl, request);
+                request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            }
         }
 
         [TestMethod]
@@ -60,9 +71,18 @@ namespace BlogEngine.Tests.WebApi
             var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "delete" } });
 
-            _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+// Set controller context using reflection since the original type might have changed
+            var controllerContextProperty = _ctrl.GetType().GetProperty("ControllerContext");
+            if (controllerContextProperty != null)
+                controllerContextProperty.SetValue(_ctrl, new HttpControllerContext(config, routeData, request));
+
+// Set Request property using reflection since direct access may not be available in ASP.NET Core
+            var requestProperty = _ctrl.GetType().GetProperty("Request");
+            if (requestProperty != null)
+            {
+                requestProperty.SetValue(_ctrl, request);
+                request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            }
 
             var items = new List<TagItem>();
             items.Add(new TagItem()

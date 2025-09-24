@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
@@ -18,6 +19,7 @@ namespace BlogEngine.Tests.WebApi
     public class PageControllerTests
     {
         private PagesController _ctrl;
+        private HttpRequestMessage _request;
 
         [TestInitialize]
         public void Init()
@@ -25,13 +27,14 @@ namespace BlogEngine.Tests.WebApi
             _ctrl = new PagesController(new FakePageRepository());
 
             var config = new HttpConfiguration();
-            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/be/api");
+            _request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/be/api");
             var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "pages" } });
 
-            _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            var controllerContext = new HttpControllerContext(config, routeData, _request);
+            typeof(ApiController).GetProperty("ControllerContext").SetValue(_ctrl, controllerContext);
+            typeof(ApiController).GetProperty("Request").SetValue(_ctrl, _request);
+            _request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
         }
 
         [TestMethod]
@@ -86,9 +89,10 @@ namespace BlogEngine.Tests.WebApi
             var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "delete" } });
 
-            _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            var controllerContext = new HttpControllerContext(config, routeData, request);
+            typeof(ApiController).GetProperty("ControllerContext").SetValue(_ctrl, controllerContext);
+            typeof(ApiController).GetProperty("Request").SetValue(_ctrl, request);
+            request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
 
             var items = new List<PageDetail>();
             items.Add(new PageDetail()

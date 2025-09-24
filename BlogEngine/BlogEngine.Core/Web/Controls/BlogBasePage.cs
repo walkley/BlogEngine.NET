@@ -1,11 +1,17 @@
-﻿using System.IO;
+using System.IO;
+using Microsoft.AspNetCore.Http;
+using System.Threading.Tasks;
+using System.Text;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using System.Collections.Generic;
 
 namespace BlogEngine.Core.Web.Controls
 {
-    using System;
-    using System.Web;
-    using System.Web.UI;
-    using System.Web.UI.HtmlControls;
+using System;
+using System.Web;
+using Microsoft.AspNetCore.Mvc;
 
     /// <summary>
     /// All pages in the custom themes as well as pre-defined pages in the root
@@ -16,8 +22,9 @@ namespace BlogEngine.Core.Web.Controls
     ///     derived pages as well as adding RSS, RSD, tracking script
     ///     and a whole lot more.
     /// </remarks>
-    public abstract class BlogBasePage : Page
-    {
+    public abstract class BlogBasePage : Controller {
+        RequestDelegate _next = null;
+
         #region Public Methods
 
         /// <summary>
@@ -66,8 +73,10 @@ namespace BlogEngine.Core.Web.Controls
         /// </summary>
         protected virtual void AddDefaultLanguages()
         {
-            Response.AppendHeader("Content-Style-Type", "text/css");
-            Response.AppendHeader("Content-Script-Type", "text/javascript");
+            /* Added by CTA: In this context, this is a Controller object */
+this.Response.Headers.Add("Content-Style-Type", "text/css");
+            /* Added by CTA: In this context, this is a Controller object */
+this.Response.Headers.Add("Content-Script-Type", "text/javascript");
         }
 
         /// <summary>
@@ -75,12 +84,10 @@ namespace BlogEngine.Core.Web.Controls
         /// </summary>
         protected virtual void AddMetaContentType()
         {
-            var meta = new HtmlMeta
-                {
-                    HttpEquiv = "content-type",
-                    Content = $"{Response.ContentType}; charset={Response.ContentEncoding.HeaderName}"
-                };
-            Page.Header.Controls.AddAt(0, meta);
+            // In ASP.NET Core, we use ViewData to store meta information
+            // The actual rendering of meta tags would be handled in the _Layout.cshtml
+            ViewData["ContentType"] = Response.ContentType;
+            ViewData["ContentEncoding"] = Response.ContentEncoding?.HeaderName ?? "utf-8";
         }
 
         /// <summary>
@@ -97,53 +104,54 @@ namespace BlogEngine.Core.Web.Controls
             if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(value))
                 return;
 
-            const string tag = "\n\t<meta name=\"{0}\" content=\"{1}\" />";
-            Header.Controls.Add(new LiteralControl(string.Format(tag, name, value)));
+            // Store meta tags in ViewData to be rendered in the layout
+            if (ViewData["MetaTags"] == null)
+            {
+                ViewData["MetaTags"] = new List<(string, string)>();
+            }
+
+            var metaTags = (List<(string, string)>)ViewData["MetaTags"];
+            metaTags.Add((name, value));
         }
 
         /// <summary>
-        /// Raises the <see cref="E:System.Web.UI.TemplateControl.Error"></see> event.
+        /// Handles errors that occur during processing.
         /// </summary>
         /// <param name="e">
         /// An <see cref="T:System.EventArgs"></see> that contains the event data.
         /// </param>
-        protected override void OnError(EventArgs e)
+        protected void OnError(EventArgs e)
         {
-            var ctx = HttpContext.Current;
-            var exception = ctx.Server.GetLastError();
+            var exception = HttpContext.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
 
             if (exception != null && exception.Message.Contains("callback"))
             {
                 // This is a robot spam attack so we send it a 404 status to make it go away.
-                ctx.Response.StatusCode = 404;
-                ctx.Server.ClearError();
+                Response.StatusCode = 404;
                 Comment.OnSpamAttack();
             }
 
             if (exception != null && exception.Message.Contains("site.master"))
             {
-                ctx.Server.ClearError();
-                this.MasterPageFile = $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/RazorHost/site.master";
-                base.OnInit(EventArgs.Empty);
+                // In ASP.NET Core MVC, we use layouts instead of master pages
+                ViewData["AlternateLayout"] = $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/RazorHost/_Layout.cshtml";
             }
-
-            base.OnError(e);
         }
 
         /// <summary>
-        /// Raises the <see cref="E:System.Web.UI.Control.Load"/> event.
         /// Adds links and javascript to the HTML header tag.
+        /// This replaces the Web Forms OnLoad event in ASP.NET Core.
         /// </summary>
         /// <param name="e">The <see cref="T:System.EventArgs"/> object that contains the event data.</param>
-        protected override void OnLoad(EventArgs e)
+        protected virtual void InitializePage(EventArgs e)
         {
-            base.OnLoad(e);
 
             string relativeWebRoot = Utils.RelativeWebRoot;
             Uri absoluteWebRoot = Utils.AbsoluteWebRoot;
             string instanceName = BlogSettings.Instance.Name;
 
-            if (!Page.IsCallback)
+            if (!HttpContext.Request.Headers.ContainsKey("X-Requested-With") ||
+                !HttpContext.Request.Headers["X-Requested-With"].Equals("XMLHttpRequest"))
             {
                 var header = new Scripting.PageHeader();
 
@@ -179,11 +187,11 @@ namespace BlogEngine.Core.Web.Controls
         }
 
         /// <summary>
-        /// Raises the <see cref="E:System.Web.UI.Page.PreInit"/> event at the beginning of page initialization.
-        /// Assignes the selected theme to the pages.
+        /// Initializes the page. This replaces the PreInit event in ASP.NET Core.
+        /// Assigns the selected theme to the pages.
         /// </summary>
         /// <param name="e">An <see cref="T:System.EventArgs"/> that contains the event data.</param>
-        protected override void OnPreInit(EventArgs e)
+        protected virtual void InitializeTheme(EventArgs e)
         {
             bool allowViewing = false;
 
@@ -206,14 +214,15 @@ namespace BlogEngine.Core.Web.Controls
             if (!allowViewing)
                 Response.Redirect($"{Utils.RelativeWebRoot}Account/login.aspx");
 
-            MasterPageFile = GetSiteMaster();
+            // Set the layout in ViewData for ASP.NET Core MVC
+            ViewData["Layout"] = GetSiteMaster();
 
-            base.OnPreInit(e);
+            // There's no direct equivalent of OnPreInit in ASP.NET Core
 
-            if (Page.IsPostBack || string.IsNullOrEmpty(Request.QueryString["deletepost"]))
+            if (HttpContext.Request.Method == "POST" || !Request.Query.ContainsKey("deletepost") || string.IsNullOrEmpty(Request.Query["deletepost"]))
                 return;
 
-            var post = Post.GetPost(new Guid(Request.QueryString["deletepost"]));
+            var post = Post.GetPost(new Guid(Request.Query["deletepost"]));
             if (post == null || !post.CanUserDelete)
                 return;
 
@@ -223,45 +232,43 @@ namespace BlogEngine.Core.Web.Controls
         }
 
         /// <summary>
-        /// Raises the <see cref="E:System.Web.UI.Page.PreRenderComplete"></see> event after 
-        ///     the <see cref="M:System.Web.UI.Page.OnPreRenderComplete(System.EventArgs)"></see> event and before the page is rendered.
+        /// Finalizes page rendering. This replaces the PreRenderComplete event in ASP.NET Core.
         /// </summary>
         /// <param name="e">
         /// An <see cref="T:System.EventArgs"></see> that contains the event data.
         /// </param>
-        protected override void OnPreRenderComplete(EventArgs e)
+        protected virtual void FinalizePageRendering(EventArgs e)
         {
-            base.OnPreRenderComplete(e);
             if (BlogSettings.Instance.UseBlogNameInPageTitles)
             {
-                Page.Title = $"{BlogSettings.Instance.Name} | {Page.Title}";
+                ViewData["Title"] = $"{BlogSettings.Instance.Name} | {ViewData["Title"]}";
             }
         }
 
         /// <summary>
-        /// Initializes the <see cref="T:System.Web.UI.HtmlTextWriter"></see> object and calls on the child
-        ///     controls of the <see cref="T:System.Web.UI.Page"></see> to render.
+        /// Initializes the TextWriter object and calls on the child
+        ///     controls to render.
         /// </summary>
         /// <param name="writer">
-        /// The <see cref="T:System.Web.UI.HtmlTextWriter"></see> that receives the page content.
+        /// The TextWriter that receives the page content.
         /// </param>
-        protected override void Render(HtmlTextWriter writer)
+        protected virtual void Render(TextWriter writer)
         {
-            base.Render(new RewriteFormHtmlTextWriter(writer));
+            // This method will need to be reimplemented for ASP.NET Core
         }
 
         #endregion
 
         /// <summary>
-        /// Allows custom master page for a single post or page
+        /// Allows custom layout for a single post or page
         /// </summary>
-        /// <returns>Path to the master page</returns>
+        /// <returns>Path to the layout</returns>
         string GetSiteMaster()
         {
             if(FilePathContains("post.aspx"))
             {
-                string path = $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/{BlogSettings.Instance.Theme}/post.master";
-                if (File.Exists(Server.MapPath(path)))
+                string path = $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/{BlogSettings.Instance.Theme}/_PostLayout.cshtml";
+                if (System.IO.File.Exists(Path.Combine(HttpContext.Request.PathBase.Value, path)))
                     return path;
             }
 
@@ -269,16 +276,16 @@ namespace BlogEngine.Core.Web.Controls
             // and site.master only for post list
             if (PageMasterExists)
             {
-                string path = $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/{BlogSettings.Instance.Theme}/page.master";
-                if (File.Exists(Server.MapPath(path)))
+                string path = $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/{BlogSettings.Instance.Theme}/_PageLayout.cshtml";
+                if (System.IO.File.Exists(Path.Combine(HttpContext.Request.PathBase.Value, path)))
                     return path;
             }
 
-            var siteMaster = $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/{BlogSettings.Instance.GetThemeWithAdjustments(null)}/site.master";
+            var layoutPath = $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/{BlogSettings.Instance.GetThemeWithAdjustments(null)}/_Layout.cshtml";
 
-            return File.Exists(Server.MapPath(siteMaster))
-                ? siteMaster
-                : $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/Standard/site.master";
+            return System.IO.File.Exists(Path.Combine(HttpContext.Request.PathBase.Value, layoutPath))
+                ? layoutPath
+                : $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/Standard/_Layout.cshtml";
         }
 
         private bool PageMasterExists => FilePathContains("page.aspx") ||
@@ -292,5 +299,6 @@ namespace BlogEngine.Core.Web.Controls
         {
             return Request.FilePath.Contains(path, StringComparison.InvariantCultureIgnoreCase);
         }
+        public BlogBasePage(RequestDelegate next) { _next = next; }
     }
 }

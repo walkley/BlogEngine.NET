@@ -1,11 +1,12 @@
-﻿namespace BlogEngine.Core.Web.Controls
+namespace BlogEngine.Core.Web.Controls
 {
-    using System;
-    using System.Globalization;
-    using System.Text;
-    using System.Web;
-    using System.Web.UI;
-    using System.Web.UI.WebControls;
+using System;
+using System.Globalization;
+using System.Text;
+using System.Web;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using System.ComponentModel;
 
     /// <summary>
     /// The PostView.ascx that is located in the themes folder
@@ -16,6 +17,8 @@
     /// </summary>
     public class PostViewBase : UserControl
     {
+        private bool visible = true;
+
         #region Constants and Fields
 
         /// <summary>
@@ -25,6 +28,16 @@
         {
             Location = ServingLocation.None;
             ContentBy = ServingContentBy.Unspecified;
+        }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether the control is rendered on the page.
+        /// </summary>
+        [Browsable(false)]
+        public new bool Visible
+        {
+            get { return visible; }
+            set { visible = value; }
         }
 
         #endregion
@@ -75,7 +88,7 @@
                     }
                     else
                     {
-                        Visible = false;
+                        this.Visible = false;
                     }
                 }
 
@@ -103,9 +116,9 @@
         /// <summary>
         ///     Gets or sets a value indicating how many characters should be shown of the description.
         /// </summary>
-        public int DescriptionCharacters 
-        { 
-            get 
+        public int DescriptionCharacters
+        {
+            get
             {
                 int chars = 0;
                 string url = HttpContext.Current.Request.RawUrl.ToUpperInvariant();
@@ -143,10 +156,10 @@
         /// </summary>
         /// <value>The Post object that has to be displayed.</value>
         /// <remarks>
-        /// 
+        ///
         /// This was being stored to ViewState, though I can't see any reason why. Storing this
         /// locally should improve performance.
-        /// 
+        ///
         /// </remarks>
         public Post Post { get; set; }
         //public virtual Post Post
@@ -226,7 +239,7 @@
                             Utils.Translate("areYouSure"),
                             Utils.Translate("delete").ToLowerInvariant(),
                             Utils.Translate("thePost"));
-                       
+
                     sb.AppendFormat(
                         CultureInfo.InvariantCulture,
                         "<a href=\"#\" onclick=\"if (confirm('{2}')) location.href='{0}?deletepost={1}'\">{3}</a> | ",
@@ -299,7 +312,7 @@
 
             if (!Post.IsVisible)
             {
-                Visible = false;
+                this.Visible = false;
             }
         }
 
@@ -319,7 +332,7 @@
             base.OnLoad(e);
 
 
-            var bodyContent = (PlaceHolder)FindControl("BodyContent");
+            var bodyContent = FindControl("BodyContent");
             if (bodyContent == null)
             {
                 // We have no placeholder so we assume this is an old style <% =Body %> theme and do nothing.
@@ -353,7 +366,7 @@
             {
                 var tag = tags[i];
                 tagStrings[i] = string.Format(
-                    CultureInfo.InvariantCulture, Link, Post.Blog.AbsoluteWebRoot, 
+                    CultureInfo.InvariantCulture, Link, Post.Blog.AbsoluteWebRoot,
                     HttpUtility.UrlEncode(tag), HttpUtility.HtmlEncode(tag));
             }
 

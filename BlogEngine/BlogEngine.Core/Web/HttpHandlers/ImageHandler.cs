@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
     using System;
     using System.Web;
@@ -13,8 +17,10 @@
     ///     to add the capability to stop bandwidth leeching or
     ///     to create a statistics analysis feature upon it.
     /// </remarks>
-    public class ImageHandler : IHttpHandler
+    public class ImageHandler
     {
+        RequestDelegate _next = null;
+
         #region Events
 
         /// <summary>
@@ -48,23 +54,7 @@
                 return false;
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that 
-        ///     implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> object 
-        ///     that provides references to the intrinsic server objects 
-        ///     (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+        public async Task Invoke(HttpContext context)
         {
             if (!string.IsNullOrEmpty(context.Request.QueryString["picture"]))
             {
@@ -86,10 +76,10 @@
                     {
                         context.Response.Cache.SetCacheability(HttpCacheability.Public);
                         context.Response.Cache.SetExpires(DateTime.Now.AddYears(1));
-                        
+
                         if (Utils.SetConditionalGetHeaders(file.DateCreated.ToUniversalTime()))
                             return;
-                        
+
                         var index = fileName.LastIndexOf(".") + 1;
                         var extension = fileName.Substring(index).ToUpperInvariant();
                         context.Response.ContentType = string.Compare(extension, "JPG") == 0 ? "image/jpeg" : $"image/{extension}";
@@ -110,8 +100,6 @@
                 }
             }
         }
-
-        #endregion
 
         #endregion
 
@@ -152,7 +140,10 @@
                 Serving(file, EventArgs.Empty);
             }
         }
-
+        public ImageHandler(RequestDelegate next)
+        {
+            _next = next;
+        }
         #endregion
     }
 }

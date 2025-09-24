@@ -1,8 +1,43 @@
-﻿namespace BlogEngine.Core
+namespace BlogEngine.Core
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Web;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using Microsoft.AspNetCore.Http;
+
+    // Replacement classes for the missing System.Web SiteMap functionality in .NET Core
+
+    /// <summary>
+    /// Basic implementation to replace XmlSiteMapProvider
+    /// </summary>
+    public class XmlSiteMapProvider
+    {
+        /// <summary>
+        /// Virtual method to check if a node is accessible
+        /// </summary>
+        public virtual bool IsAccessibleToUser(HttpContext context, SiteMapNode node)
+        {
+            // Default implementation - all nodes are accessible
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Replacement for System.Web.SiteMapNode
+    /// </summary>
+    public class SiteMapNode
+    {
+        private readonly NameValueCollection _attributes = new NameValueCollection();
+
+        /// <summary>
+        /// Indexer to access attributes
+        /// </summary>
+        public string this[string key]
+        {
+            get { return _attributes[key]; }
+            set { _attributes[key] = value; }
+        }
+    }
 
     /// <summary>
     /// Implementation of the XmlSiteMapProvider that is Rights aware.

@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpModules
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpModules
 {
     using System;
     using System.Text.RegularExpressions;
@@ -9,9 +13,8 @@
     /// <summary>
     /// Handles pretty URL's and redirects them to the permalinks.
     /// </summary>
-    public class UrlRewrite : IHttpModule
-    {
-        #region Implemented Interfaces
+    public class UrlRewrite     {
+RequestDelegate _next = null;        #region Implemented Interfaces
 
         #region IHttpModule
 
@@ -22,16 +25,11 @@
         {
             // Nothing to dispose
         }
-
-        /// <summary>
-        /// Initializes a module and prepares it to handle requests.
-        /// </summary>
-        /// <param name="context">An <see cref="T:System.Web.HttpApplication"/> that provides access to the methods, properties, and events common to all application objects within an ASP.NET application</param>
-        public void Init(HttpApplication context)
+/*/* This method is used to register events. */
+public void Init(HttpApplication context)
         {
             context.BeginRequest += ContextBeginRequest;
-        }
-
+        }*/
         #endregion
 
         #endregion
@@ -258,5 +256,5 @@
                 }
             }
         }
-    }
+publicUrlRewrite(RequestDelegatenext){_next = next;}    }
 }

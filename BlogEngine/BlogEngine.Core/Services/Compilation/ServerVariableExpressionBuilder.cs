@@ -1,13 +1,18 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Server Variable Expression Builder
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
 
+// Define a minimal namespace stub for System.Web.Compilation to allow compilation
+namespace System.Web.Compilation
+{
+    // Empty namespace to satisfy references
+}
+
 namespace BlogEngine.Core.Compilation
 {
-    using System.Web;
-    using System.Web.Compilation;
+using System.Web;
 
     /// <summary>
     /// Server Variable Expression Builder

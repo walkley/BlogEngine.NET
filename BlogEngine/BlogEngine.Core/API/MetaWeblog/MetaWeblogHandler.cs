@@ -1,17 +1,22 @@
-﻿namespace BlogEngine.Core.API.MetaWeblog
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.API.MetaWeblog
 {
-    using System;
-    using System.Collections.Generic;
-    using System.IO;
-    using System.Linq;
-    using System.Web;
-    using System.Web.Security;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Web;
 
     /// <summary>
     /// HTTP Handler for MetaWeblog API
     /// </summary>
-    internal class MetaWeblogHandler : IHttpHandler
-    {
+    internal class MetaWeblogHandler {
+        private readonly RequestDelegate _next = null;
+
         #region Properties
 
         /// <summary>
@@ -26,24 +31,12 @@
                 return false;
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Process the HTTP Request.  Create XMLRPC request, find method call, process it and create response object and sent it back.
-        /// This is the heart of the MetaWeblog API
-        /// </summary>
-        /// <param name="context">An <see cref="T:System.Web.HttpContext"/> object that provides references to the intrinsic server objects (for example, Request, Response, Session, and Server) used to service HTTP requests.</param>
-        public void ProcessRequest(HttpContext context)
+public async Task Invoke(HttpContext context)
         {
             try
             {
                 var rootUrl = Utils.AbsoluteWebRoot.ToString();
-                    
+
                 // context.Request.Url.ToString().Substring(0, context.Request.Url.ToString().IndexOf("metaweblog.axd"));
                 var input = new XMLRPCRequest(context);
                 var output = new XMLRPCResponse(input.MethodName);
@@ -136,8 +129,6 @@
                 output.Response(context);
             }
         }
-
-        #endregion
 
         #endregion
 
@@ -385,40 +376,34 @@
         {
             var authors = new List<MWAAuthor>();
 
+            // In ASP.NET Core, we can't directly access the Membership provider as in classic ASP.NET
+            // Add the current user as a fallback until proper DI is set up
             if (Security.IsAuthorizedTo(Rights.EditOtherUsers))
             {
-                int total;
-                
-                var users = Membership.Provider.GetAllUsers(0, 999, out total);
-
-                authors.AddRange(
-                    users.Cast<MembershipUser>().Select(
-                        user =>
-                        new MWAAuthor
-                            {
-                                user_id = user.UserName,
-                                user_login = user.UserName,
-                                display_name = user.UserName,
-                                user_email = user.Email,
-                                meta_value = string.Empty
-                            }));
+                // In a fully migrated application, we would use UserManager<IdentityUser> injected via DI
+                // For now, just add the current authenticated user
+                var temp = new MWAAuthor
+                {
+                    user_id = userName,
+                    user_login = userName,
+                    display_name = userName,
+                    user_email = userName, // We don't have access to the email here
+                    meta_value = string.Empty
+                };
+                authors.Add(temp);
             }
             else
             {
-                // If not able to administer others, just add that user to the options.
-                var single = Membership.GetUser(userName);
-                if (single != null)
+                // Just add the current user
+                var temp = new MWAAuthor
                 {
-                    var temp = new MWAAuthor
-                        {
-                            user_id = single.UserName,
-                            user_login = single.UserName,
-                            display_name = single.UserName,
-                            user_email = single.Email,
-                            meta_value = string.Empty
-                        };
-                    authors.Add(temp);
-                }
+                    user_id = userName,
+                    user_login = userName,
+                    display_name = userName,
+                    user_email = userName, // We don't have access to the email here
+                    meta_value = string.Empty
+                };
+                authors.Add(temp);
             }
 
             return authors;
@@ -708,7 +693,7 @@
                 }))
             {
                 throw new MetaWeblogException("11", "User authentication failed");
-            }    
+            }
 
             var mediaInfo = new MWAMediaInfo();
 
@@ -922,7 +907,7 @@
                 post.Tags.Add(item);
             }
 
-            post.DateCreated = sentPost.postDate == new DateTime() ? 
+            post.DateCreated = sentPost.postDate == new DateTime() ?
                 BlogSettings.Instance.FromUtc() : sentPost.postDate;
 
             post.Save();
@@ -956,7 +941,10 @@
 
             return false;
         }
-
+        public MetaWeblogHandler(RequestDelegate next)
+        {
+            _next = next;
+        }
         #endregion
     }
 }

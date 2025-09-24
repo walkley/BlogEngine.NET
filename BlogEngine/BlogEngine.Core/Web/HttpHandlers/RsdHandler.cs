@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
     using System.Text;
     using System.Web;
@@ -8,8 +12,10 @@
     /// RSD (Really Simple Discoverability) Handler
     ///     http://cyber.law.harvard.edu/blogs/gems/tech/rsd.html
     /// </summary>
-    public class RsdHandler : IHttpHandler
+    public class RsdHandler
     {
+        RequestDelegate _next = null;
+
         #region Properties
 
         /// <summary>
@@ -25,18 +31,7 @@
                 return false;
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that implements the <see cref="T:System.Web.IHttpHandler"/> interface.
-        /// </summary>
-        /// <param name="context">An <see cref="T:System.Web.HttpContext"/> object that provides references to the intrinsic server objects (for example, Request, Response, Session, and Server) used to service HTTP requests.</param>
-        public void ProcessRequest(HttpContext context)
+public async Task Invoke(HttpContext context)
         {
             context.Response.ContentType = "text/xml";
             using (var rsd = new XmlTextWriter(context.Response.OutputStream, Encoding.UTF8))
@@ -48,7 +43,7 @@
                 rsd.WriteStartElement("rsd");
                 rsd.WriteAttributeString("version", "1.0");
 
-                // Service 
+                // Service
                 rsd.WriteStartElement("service");
                 rsd.WriteElementString("engineName", $"BlogEngine.NET {BlogSettings.Instance.Version()}");
                 rsd.WriteElementString("engineLink", "https://blogengine.io");
@@ -87,9 +82,10 @@
                 rsd.WriteEndDocument();
             }
         }
-
-        #endregion
-
+        public RsdHandler(RequestDelegate next)
+        {
+            _next = next;
+        }
         #endregion
     }
 }

@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Implements an expression builder that provides a strongly-typed reference to a type or member info, instead of a string.
 //   Targeted properties still receive a string as input, but the expression is validated during page compilation or execution.
@@ -10,13 +10,12 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System;
-    using System.CodeDom;
-    using System.Linq;
-    using System.Security.Permissions;
-    using System.Web;
-    using System.Web.Compilation;
-    using System.Web.UI;
+using System;
+using System.CodeDom;
+using System.Linq;
+using System.Security.Permissions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.SystemWebAdapters;
 
     /// <summary>
     /// Implements an expression builder that provides a strongly-typed reference to a type or member info, instead of a string.
@@ -35,10 +34,7 @@ namespace BlogEngine.Core.Compilation
     ///     &lt;asp:ObjectDataSource DataObjectTypeName="&lt;%$ Reflect: ComCard.Components.BusinessObjects.LogEntry %&gt;" ... /&gt;
     ///     This will resolve the type ComCard.Components.BusinessObjects.LogEntry. The type name will be returned for binding.
     /// </remarks>
-    [ExpressionPrefix("Reflect")]
-    [AspNetHostingPermission(SecurityAction.InheritanceDemand, Level = AspNetHostingPermissionLevel.Minimal)]
-    [AspNetHostingPermission(SecurityAction.LinkDemand, Level = AspNetHostingPermissionLevel.Minimal)]
-    public class ReflectExpressionBuilder : ExpressionBuilder
+    public class ReflectExpressionBuilder
     {
         #region Properties
 
@@ -46,7 +42,7 @@ namespace BlogEngine.Core.Compilation
         ///     Gets a flag that indicates whether the expression builder supports no-compile evaluation.
         ///     Returns true, as the target type can be validated at runtime as well.
         /// </summary>
-        public override bool SupportsEvaluate
+        public bool SupportsEvaluate
         {
             get
             {
@@ -64,20 +60,14 @@ namespace BlogEngine.Core.Compilation
         /// <param name="target">
         /// The target object.
         /// </param>
-        /// <param name="entry">
-        /// The entry for the property bound to the expression.
-        /// </param>
         /// <param name="parsedData">
         /// The parsed expression data.
-        /// </param>
-        /// <param name="context">
-        /// The current expression builder context.
         /// </param>
         /// <returns>
         /// A string representing the target type or member.
         /// </returns>
-        public override object EvaluateExpression(
-            object target, BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context)
+        public object EvaluateExpression(
+            object target, object parsedData)
         {
             return parsedData;
         }
@@ -86,26 +76,19 @@ namespace BlogEngine.Core.Compilation
         /// Returns a <see cref="System.CodeDom"/> expression for invoking the expression from a
         ///     compiled page at runtime.
         /// </summary>
-        /// <param name="entry">
-        /// The entry for the bound property.
-        /// </param>
         /// <param name="parsedData">
         /// The parsed expression data.
-        /// </param>
-        /// <param name="context">
-        /// The expression builder context.
         /// </param>
         /// <returns>
         /// A <see cref="CodeExpression"/> for invoking the expression.
         /// </returns>
-        public override CodeExpression GetCodeExpression(
-            BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context)
+        public CodeExpression GetCodeExpression(object parsedData)
         {
             return new CodePrimitiveExpression(parsedData);
         }
 
         /// <summary>
-        /// Parses and validates the expression data and returns a canonical type or member name, 
+        /// Parses and validates the expression data and returns a canonical type or member name,
         ///     or throws an exception if the expression is invalid.
         /// </summary>
         /// <param name="expression">
@@ -114,13 +97,10 @@ namespace BlogEngine.Core.Compilation
         /// <param name="propertyType">
         /// The target property type.
         /// </param>
-        /// <param name="context">
-        /// Contextual information for the expression builder.
-        /// </param>
         /// <returns>
         /// A string representing the target type or member name for binding.
         /// </returns>
-        public override object ParseExpression(string expression, Type propertyType, ExpressionBuilderContext context)
+        public object ParseExpression(string expression, Type propertyType)
         {
             var parsed = false;
             string typeName = null;
@@ -148,7 +128,7 @@ namespace BlogEngine.Core.Compilation
 
             if (!parsed)
             {
-                throw new HttpException($"Invalid Reflect expression - '{expression}'.");
+                throw new InvalidOperationException($"Invalid Reflect expression - '{expression}'.");
             }
 
             // now validate the expression fields
@@ -189,7 +169,7 @@ namespace BlogEngine.Core.Compilation
             if (resolvedType == null)
             {
                 var message = $"Reflect Expression: Type '{typeName}' could not be resolved in the current context.";
-                throw new HttpCompileException(message);
+                throw new InvalidOperationException(message);
             }
 
             // resolve the member name if provided - don't care about multiple matches
@@ -200,7 +180,7 @@ namespace BlogEngine.Core.Compilation
                 if (!resolvedType.GetMember(memberName).Any())
                 {
                     var message = $"Reflect Expression: Member '{memberName}' for type '{typeName}' does not exist.";
-                    throw new HttpCompileException(message);
+                    throw new InvalidOperationException(message);
                 }
             }
 

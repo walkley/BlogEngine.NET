@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Query String Expression Editor
 // </summary>
@@ -6,13 +6,12 @@
 
 namespace BlogEngine.Core.Compilation.Design
 {
-    using System;
-    using System.Web.UI.Design;
+using System;
 
     /// <summary>
     /// Query String Expression Editor
     /// </summary>
-    public class QueryStringExpressionEditor : ExpressionEditor
+    public class QueryStringExpressionEditor
     {
         #region Public Methods
 
