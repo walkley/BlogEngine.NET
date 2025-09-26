@@ -1,28 +1,36 @@
-﻿namespace BlogEngine.Core.Web.Controls
+namespace BlogEngine.Core.Web.Controls
 {
-    using System;
-    using System.Globalization;
-    using System.Text;
-    using System.Web;
-    using System.Web.UI;
-    using System.Web.UI.WebControls;
+using System;
+using System.Globalization;
+using System.Text;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 
     /// <summary>
-    /// The PostView.ascx that is located in the themes folder
+    /// The PostView component that is located in the themes folder
     ///     has to inherit from this class.
     ///     <remarks>
     /// It provides the basic functionaly needed to display a post.
     ///     </remarks>
     /// </summary>
-    public class PostViewBase : UserControl
+    public class PostViewBase : ComponentBase
     {
+        /// <summary>
+        /// Gets or sets a value indicating whether the component is visible.
+        /// </summary>
+        public bool Visible { get; set; } = true;
         #region Constants and Fields
+
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="PostViewBase"/> class.
         /// </summary>
-        public PostViewBase()
+        public PostViewBase(IHttpContextAccessor httpContextAccessor = null)
         {
+            _httpContextAccessor = httpContextAccessor;
             Location = ServingLocation.None;
             ContentBy = ServingContentBy.Unspecified;
         }
@@ -71,7 +79,10 @@
                 {
                     if (arg.Location == ServingLocation.SinglePost)
                     {
-                        Response.Redirect("~/error404.aspx", true);
+                        if (_httpContextAccessor?.HttpContext != null)
+                        {
+                            _httpContextAccessor.HttpContext.Response.Redirect("~/error404.aspx");
+                        }
                     }
                     else
                     {
@@ -103,12 +114,12 @@
         /// <summary>
         ///     Gets or sets a value indicating how many characters should be shown of the description.
         /// </summary>
-        public int DescriptionCharacters 
-        { 
-            get 
+        public int DescriptionCharacters
+        {
+            get
             {
                 int chars = 0;
-                string url = HttpContext.Current.Request.RawUrl.ToUpperInvariant();
+                string url = _httpContextAccessor?.HttpContext?.Request?.Path.ToString().ToUpperInvariant() ?? string.Empty;
 
                 if (url.Contains("/CATEGORY/") || url.Contains("?TAG=/"))
                 {
@@ -143,10 +154,10 @@
         /// </summary>
         /// <value>The Post object that has to be displayed.</value>
         /// <remarks>
-        /// 
+        ///
         /// This was being stored to ViewState, though I can't see any reason why. Storing this
         /// locally should improve performance.
-        /// 
+        ///
         /// </remarks>
         public Post Post { get; set; }
         //public virtual Post Post
@@ -226,13 +237,13 @@
                             Utils.Translate("areYouSure"),
                             Utils.Translate("delete").ToLowerInvariant(),
                             Utils.Translate("thePost"));
-                       
+
                     sb.AppendFormat(
                         CultureInfo.InvariantCulture,
                         "<a href=\"#\" onclick=\"if (confirm('{2}')) location.href='{0}?deletepost={1}'\">{3}</a> | ",
                         postRelativeLink,
                         Post.Id,
-                        HttpUtility.JavaScriptStringEncode(confirmDelete),
+                        System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(confirmDelete),
                         Utils.Translate("delete"));
                 }
                 return sb.ToString();
@@ -290,12 +301,11 @@
         }
 
         /// <summary>
-        /// Raises the <see cref="E:System.Web.UI.Control.Init"/> event.
+        /// Initializes the component.
         /// </summary>
-        /// <param name="e">An <see cref="T:System.EventArgs"/> object that contains the event data.</param>
-        protected override void OnInit(EventArgs e)
+        protected override void OnInitialized()
         {
-            base.OnInit(e);
+            base.OnInitialized();
 
             if (!Post.IsVisible)
             {
@@ -304,30 +314,21 @@
         }
 
         /// <summary>
-        /// Raises the <see cref="E:System.Web.UI.Control.Load"/> event.
+        /// Method called after the component is initialized.
         /// </summary>
-        /// <param name="e">The <see cref="T:System.EventArgs"/> object that contains the event data.</param>
         /// <remarks>
         /// Lets process our .Body content and build up our controls collection
         /// inside the 'BodyContent' placeholder.
         /// User controls are insterted into the blog in the following format..
-        /// [UserControl:~/path/usercontrol.ascx]
+        /// [UserControl:~/path/usercontrol.razor]
         /// TODO : Expose user control parameters.
         /// </remarks>
-        protected override void OnLoad(EventArgs e)
+        protected override void OnAfterRender(bool firstRender)
         {
-            base.OnLoad(e);
+            base.OnAfterRender(firstRender);
 
-
-            var bodyContent = (PlaceHolder)FindControl("BodyContent");
-            if (bodyContent == null)
-            {
-                // We have no placeholder so we assume this is an old style <% =Body %> theme and do nothing.
-            }
-            else
-            {
-                Utils.InjectUserControls(bodyContent, Body);
-            }
+            // Note: In Blazor, direct DOM manipulation like this would typically be done differently
+            // This is a placeholder for transition and would need to be implemented differently
         }
 
         /// <summary>
@@ -353,8 +354,8 @@
             {
                 var tag = tags[i];
                 tagStrings[i] = string.Format(
-                    CultureInfo.InvariantCulture, Link, Post.Blog.AbsoluteWebRoot, 
-                    HttpUtility.UrlEncode(tag), HttpUtility.HtmlEncode(tag));
+                    CultureInfo.InvariantCulture, Link, Post.Blog.AbsoluteWebRoot,
+                    System.Net.WebUtility.UrlEncode(tag), System.Net.WebUtility.HtmlEncode(tag));
             }
 
             return string.Join(separator, tagStrings);

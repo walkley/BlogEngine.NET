@@ -1,18 +1,21 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
     // Written by: Roman D. Clarkson
     // http://www.romanclarkson.com  inspirit@romanclarkson.com
-    using System;
-    using System.Collections.Generic;
-    using System.Collections.Specialized;
-    using System.Configuration.Provider;
-    using System.IO;
-    using System.Linq;
-    using System.Security.Permissions;
-    using System.Web;
-    using System.Web.Hosting;
-    using System.Web.Security;
-    using System.Xml;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Configuration.Provider;
+using System.IO;
+using System.Linq;
+using System.Security.Permissions;
+using System.Web;
+using System.Web.Security;
+using System.Xml;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.Identity;
+using SystemWebMembershipUser = System.Web.Security.MembershipUser;
 
 
     /// <summary>
@@ -52,10 +55,10 @@
             {
                 string location = Blog.CurrentInstance.StorageLocation;
 
-                string fullyQualifiedPath =
-                    HostingEnvironment.MapPath(
-                        VirtualPathUtility.Combine(
-                        VirtualPathUtility.AppendTrailingSlash(HttpRuntime.AppDomainAppVirtualPath), location + xmlFileName));
+                // In ASP.NET Core, we use the content root path instead of MapPath
+                string contentRoot = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+
+                string fullyQualifiedPath = Path.Combine(contentRoot, location, xmlFileName);
 
                 return fullyQualifiedPath;
             }
@@ -87,10 +90,10 @@
         /// Adds the specified user names to the specified roles for the configured applicationName.
         /// </summary>
         /// <param name="usernames">
-        /// A string array of user names to be added to the specified roles. 
+        /// A string array of user names to be added to the specified roles.
         /// </param>
         /// <param name="roleNames">
-        /// A string array of the role names to add the specified user names to. 
+        /// A string array of the role names to add the specified user names to.
         /// </param>
         public override void AddUsersToRoles(string[] usernames, string[] roleNames)
         {
@@ -239,7 +242,7 @@
         /// A string array containing the names of all the users who are members of the specified role for the configured applicationName.
         /// </returns>
         /// <param name="roleName">
-        /// The name of the role to get the list of users for. 
+        /// The name of the role to get the list of users for.
         /// </param>
         public override string[] GetUsersInRole(string roleName)
         {
@@ -286,7 +289,8 @@
                 config.Add("description", "XML role provider");
             }
 
-            base.Initialize(name, config);
+            // Skip calling the base.Initialize in .NET Core to avoid abstract method error
+            // base.Initialize(name, config) would throw an error in .NET Core
 
             // Initialize _XmlFileName and make sure the path
             // is app-relative
@@ -356,10 +360,10 @@
         /// Removes the specified user names from the specified roles for the configured applicationName.
         /// </summary>
         /// <param name="usernames">
-        /// A string array of user names to be removed from the specified roles. 
+        /// A string array of user names to be removed from the specified roles.
         /// </param>
         /// <param name="roleNames">
-        /// A string array of role names to remove the specified user names from. 
+        /// A string array of role names to remove the specified user names from.
         /// </param>
         public override void RemoveUsersFromRoles(string[] usernames, string[] roleNames)
         {
@@ -407,7 +411,7 @@
         /// true if the role name already exists in the data source for the configured applicationName; otherwise, false.
         /// </returns>
         /// <param name="roleName">
-        /// The name of the role to search for in the data source. 
+        /// The name of the role to search for in the data source.
         /// </param>
         public override bool RoleExists(string roleName)
         {
@@ -492,7 +496,7 @@
         {
             this.userNames = new List<string>();
 
-            foreach (MembershipUser user in Membership.GetAllUsers())
+            foreach (SystemWebMembershipUser user in Membership.GetAllUsers())
             {
                 this.userNames.Add(user.UserName);
             }

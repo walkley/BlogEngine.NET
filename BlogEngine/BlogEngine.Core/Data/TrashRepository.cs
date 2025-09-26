@@ -1,9 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Linq.Dynamic;
 using BlogEngine.Core.Data.Models;
 using BlogEngine.Core.Data.Contracts;
+using System.Linq.Dynamic.Core;
+using System.Net;
+using System.IO;
+
 
 namespace BlogEngine.Core.Data
 {
@@ -82,7 +85,7 @@ namespace BlogEngine.Core.Data
                     TrashItem t2 = new TrashItem
                     {
                         Id = p.Id,
-                        Title = System.Web.HttpContext.Current.Server.HtmlEncode(p.Title),
+                        Title = WebUtility.HtmlEncode(p.Title),
                         RelativeUrl = p.RelativeLink,
                         ObjectType = "Post",
                         DateCreated = p.DateCreated.ToString("MM/dd/yyyy HH:mm")
@@ -105,7 +108,7 @@ namespace BlogEngine.Core.Data
                     TrashItem t3 = new TrashItem
                     {
                         Id = p.Id,
-                        Title = System.Web.HttpContext.Current.Server.HtmlEncode(p.Title),
+                        Title = WebUtility.HtmlEncode(p.Title),
                         RelativeUrl = p.RelativeLink,
                         ObjectType = "Page",
                         DateCreated = p.DateCreated.ToString("MM/dd/yyyy HH:mm")
@@ -122,7 +125,7 @@ namespace BlogEngine.Core.Data
 
             foreach (var item in query.OrderBy(order).Skip(skip).Take(take))
                 trashPage.Add(item);
-            
+
             trash.Items = trashPage;
 
             return trash;
@@ -243,7 +246,7 @@ namespace BlogEngine.Core.Data
         }
 
         /// <summary>
-        /// 
+        ///
         /// </summary>
         /// <returns></returns>
         public JsonResponse PurgeLogfile()
@@ -251,7 +254,7 @@ namespace BlogEngine.Core.Data
             if (!Security.IsAuthorizedTo(Rights.ViewDashboard))
                 throw new UnauthorizedAccessException();
 
-            string fileLocation = System.Web.Hosting.HostingEnvironment.MapPath(System.IO.Path.Combine(BlogConfig.StorageLocation, "logger.txt"));
+            string fileLocation = Path.Combine(Utils.ApplicationRelativeWebRoot, BlogConfig.StorageLocation, "logger.txt");
             if (System.IO.File.Exists(fileLocation))
             {
                 System.IO.StreamWriter sw = System.IO.File.CreateText(fileLocation);

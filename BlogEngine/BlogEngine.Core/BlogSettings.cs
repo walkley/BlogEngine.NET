@@ -1,15 +1,15 @@
-﻿namespace BlogEngine.Core
+namespace BlogEngine.Core
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Collections.Specialized;
-    using System.Globalization;
-    using System.Web;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Globalization;
+using System.Web;
 
-    using BlogEngine.Core.Providers;
-    using System.Web.Hosting;
-    using System.IO;
-    using System.Web.Caching;
+using BlogEngine.Core.Providers;
+using Microsoft.AspNetCore.Hosting;
+using System.IO;
+using System.Web.Caching;
 
     /// <summary>
     /// Represents the configured settings for the blog engine.
@@ -71,7 +71,7 @@
         #region BlogSettings()
 
         /// <summary>
-        ///     Prevents a default instance of the <see cref = "BlogSettings" /> class from being created. 
+        ///     Prevents a default instance of the <see cref = "BlogSettings" /> class from being created.
         ///     Initializes a new instance of the <see cref = "BlogSettings" /> class.
         /// </summary>
         private BlogSettings()
@@ -80,7 +80,7 @@
         }
 
         /// <summary>
-        /// 
+        ///
         /// </summary>
         /// <param name="blog"></param>
         private BlogSettings(Blog blog)
@@ -148,7 +148,8 @@
         /// </summary>
         public static bool IsThemeRazor(string themeName)
         {
-            string path = HostingEnvironment.MapPath($"~/Custom/Themes/{themeName}/site.cshtml");
+            string basePath = AppDomain.CurrentDomain.BaseDirectory;
+            string path = Path.Combine(basePath, "Custom", "Themes", themeName, "site.cshtml");
             return File.Exists(path);
         }
 
@@ -463,7 +464,7 @@
         /// </summary>
         public bool EnableOptimization { get; set; }
 
-        #endregion 
+        #endregion
 
         #region UseBlogNameInPageTitles
 
@@ -960,7 +961,7 @@
         /// </summary>
         /// <value>The language this blog is written in.</value>
         /// <remarks>
-        ///     Recommended best practice for the values of the Language element is defined by RFC 1766 [RFC1766] which includes a two-letter Language Code (taken from the ISO 639 standard [ISO639]), 
+        ///     Recommended best practice for the values of the Language element is defined by RFC 1766 [RFC1766] which includes a two-letter Language Code (taken from the ISO 639 standard [ISO639]),
         ///     followed optionally, by a two-letter Country Code (taken from the ISO 3166 standard [ISO3166]).
         /// </remarks>
         /// <example>
@@ -1016,7 +1017,7 @@
         /// </summary>
         /// <value>The error messagge for this blog.</value>
         public string ContactErrorMessage { get; set; }
-        
+
         #endregion
 
         #region HtmlHeader
@@ -1064,7 +1065,7 @@
         }
 
         /// <summary>
-        /// Converts time saved to the storage as UTC 
+        /// Converts time saved to the storage as UTC
         /// into local user time offset by timezone
         /// </summary>
         /// <param name="serverTime">FromUtc</param>
@@ -1126,12 +1127,12 @@
         /// Gets or sets whether this application's handlers should be able to download and cache files hosted on other servers.
         /// </summary>
         /// <remarks>
-        /// 
+        ///
         /// Allowing the server's various handlers(Such as JavaScriptHandler and CssHandler) could potentially allow a an attacker
         /// to tie up the server by continuously requesting files of excess file size, or from servers that take forever to time out.
-        /// 
+        ///
         /// This is false by default.
-        /// 
+        ///
         /// </remarks>
         public bool AllowServerToDownloadRemoteFiles { get; set; }
 
@@ -1139,7 +1140,7 @@
         /// Gets or sets the maximum length of time in milliseconds the server should spend downloading remote files. The default value is 30000.
         /// </summary>
         /// <remarks>
-        /// 
+        ///
         /// If the limit is set to something below 0, the defaultRemoteDownloadTimeout will be used instead.
         /// 0 is an acceptable value, users should use this value to indicate "unlimited time".
         /// </remarks>
@@ -1164,9 +1165,9 @@
         /// Gets or sets the maximum allowed file size in bytes that BlogEngine can download from a remote server. Defaults to 512k.
         /// </summary>
         /// <remarks>
-        /// 
+        ///
         /// Set this value to 0 for unlimited file size.
-        /// 
+        ///
         /// </remarks>
         public int RemoteMaxFileSize
         {
@@ -1242,8 +1243,9 @@
         {
             if (Blog.CurrentInstance.IsPrimary)
             {
-                string razorPath = HostingEnvironment.MapPath("~/FrontPage.cshtml");
-                string aspxPath = HostingEnvironment.MapPath("~/FrontPage.aspx");
+                string basePath = AppDomain.CurrentDomain.BaseDirectory;
+                string razorPath = Path.Combine(basePath, "FrontPage.cshtml");
+                string aspxPath = Path.Combine(basePath, "FrontPage.aspx");
 
                 if (File.Exists(razorPath)) return "FrontPage.cshtml";
                 if (File.Exists(aspxPath)) return "FrontPage.aspx";

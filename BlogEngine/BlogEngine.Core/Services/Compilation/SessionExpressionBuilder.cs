@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Session Expression Builder
 // </summary>
@@ -6,8 +6,37 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System.Web;
-    using System.Web.Compilation;
+using System.Web;
+using System.ComponentModel;
+using System;
+
+    /// <summary>
+    /// Session Expression Builder
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Class)]
+    public class ExpressionPrefixAttribute : Attribute
+    {
+        public ExpressionPrefixAttribute(string prefix)
+        {
+            Prefix = prefix;
+        }
+
+        public string Prefix { get; }
+    }
+
+    /// <summary>
+    /// Attribute to specify the editor for this expression builder
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Class)]
+    public class ExpressionEditorAttribute : Attribute
+    {
+        public ExpressionEditorAttribute(string editorTypeName)
+        {
+            EditorTypeName = editorTypeName;
+        }
+
+        public string EditorTypeName { get; }
+    }
 
     /// <summary>
     /// Session Expression Builder

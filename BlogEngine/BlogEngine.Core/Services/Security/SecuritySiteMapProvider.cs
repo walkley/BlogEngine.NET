@@ -1,13 +1,45 @@
-﻿namespace BlogEngine.Core
+namespace BlogEngine.Core
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Web;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using Microsoft.AspNetCore.Http;
+
+    /// <summary>
+    /// A base class for site map providers
+    /// </summary>
+    public abstract class SiteMapProvider
+    {
+        /// <summary>
+        /// Returns whether the SiteMapNode is accessible to the current user.
+        /// </summary>
+        public virtual bool IsAccessibleToUser(HttpContext context, SiteMapNode node)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Represents a node in a site map
+    /// </summary>
+    public class SiteMapNode
+    {
+        private readonly NameValueCollection _attributes = new NameValueCollection();
+
+        /// <summary>
+        /// Gets an attribute value by key
+        /// </summary>
+        public string this[string key]
+        {
+            get { return _attributes[key]; }
+            set { _attributes[key] = value; }
+        }
+    }
 
     /// <summary>
     /// Implementation of the XmlSiteMapProvider that is Rights aware.
     /// </summary>
-    public class SecuritySiteMapProvider : XmlSiteMapProvider
+    public class SecuritySiteMapProvider : SiteMapProvider
     {
         /// <summary>
         /// Returns whether the SiteMapNode is accessible to the current user.
@@ -61,5 +93,12 @@
 
             return true;
         }
+    }
+
+    /// <summary>
+    /// Base implementation for XML-based site map providers
+    /// </summary>
+    public class XmlSiteMapProvider : SiteMapProvider
+    {
     }
 }

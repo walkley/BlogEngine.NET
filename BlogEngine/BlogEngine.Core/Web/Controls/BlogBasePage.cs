@@ -1,11 +1,16 @@
-﻿using System.IO;
+using System.IO;
+using Microsoft.AspNetCore.Http;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc;
+using System.Text;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Hosting;
 
 namespace BlogEngine.Core.Web.Controls
 {
-    using System;
-    using System.Web;
-    using System.Web.UI;
-    using System.Web.UI.HtmlControls;
+using System;
+using Microsoft.AspNetCore.Http;
 
     /// <summary>
     /// All pages in the custom themes as well as pre-defined pages in the root
@@ -16,8 +21,19 @@ namespace BlogEngine.Core.Web.Controls
     ///     derived pages as well as adding RSS, RSD, tracking script
     ///     and a whole lot more.
     /// </remarks>
-    public abstract class BlogBasePage : Page
+    public abstract class BlogBasePage : PageModel
     {
+        private RequestDelegate _next = null;
+        protected HttpContext HttpContext => _httpContextAccessor.HttpContext;
+        protected HttpRequest Request => HttpContext?.Request;
+        protected HttpResponse Response => HttpContext?.Response;
+        protected PageModel Page => this;
+        protected IHtmlContentBuilder Header { get; } = new HtmlContentBuilder();
+        protected string MasterPageFile { get; set; }
+        protected Encoding ContentEncoding => Encoding.UTF8;
+        protected IHttpContextAccessor _httpContextAccessor;
+        protected IWebHostEnvironment _webHostEnvironment;
+
         #region Public Methods
 
         /// <summary>
@@ -66,8 +82,8 @@ namespace BlogEngine.Core.Web.Controls
         /// </summary>
         protected virtual void AddDefaultLanguages()
         {
-            Response.AppendHeader("Content-Style-Type", "text/css");
-            Response.AppendHeader("Content-Script-Type", "text/javascript");
+            this.Response.Headers.Add("Content-Style-Type", "text/css");
+            this.Response.Headers.Add("Content-Script-Type", "text/javascript");
         }
 
         /// <summary>
@@ -75,12 +91,8 @@ namespace BlogEngine.Core.Web.Controls
         /// </summary>
         protected virtual void AddMetaContentType()
         {
-            var meta = new HtmlMeta
-                {
-                    HttpEquiv = "content-type",
-                    Content = $"{Response.ContentType}; charset={Response.ContentEncoding.HeaderName}"
-                };
-            Page.Header.Controls.AddAt(0, meta);
+            // ASP.NET Core handles content type automatically in Response headers
+            // This method is kept for compatibility but doesn't need to add meta tag
         }
 
         /// <summary>
@@ -98,92 +110,73 @@ namespace BlogEngine.Core.Web.Controls
                 return;
 
             const string tag = "\n\t<meta name=\"{0}\" content=\"{1}\" />";
-            Header.Controls.Add(new LiteralControl(string.Format(tag, name, value)));
+            Header.AppendHtml(string.Format(tag, name, value));
         }
 
         /// <summary>
-        /// Raises the <see cref="E:System.Web.UI.TemplateControl.Error"></see> event.
+        /// Handles errors in ASP.NET Core
         /// </summary>
-        /// <param name="e">
-        /// An <see cref="T:System.EventArgs"></see> that contains the event data.
-        /// </param>
-        protected override void OnError(EventArgs e)
+        /// <param name="exception">The exception that occurred</param>
+        protected virtual void OnError(Exception exception)
         {
-            var ctx = HttpContext.Current;
-            var exception = ctx.Server.GetLastError();
-
             if (exception != null && exception.Message.Contains("callback"))
             {
                 // This is a robot spam attack so we send it a 404 status to make it go away.
-                ctx.Response.StatusCode = 404;
-                ctx.Server.ClearError();
+                HttpContext.Response.StatusCode = 404;
                 Comment.OnSpamAttack();
             }
 
             if (exception != null && exception.Message.Contains("site.master"))
             {
-                ctx.Server.ClearError();
                 this.MasterPageFile = $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/RazorHost/site.master";
-                base.OnInit(EventArgs.Empty);
             }
-
-            base.OnError(e);
         }
 
         /// <summary>
-        /// Raises the <see cref="E:System.Web.UI.Control.Load"/> event.
-        /// Adds links and javascript to the HTML header tag.
+        /// Loads the page in ASP.NET Core
         /// </summary>
-        /// <param name="e">The <see cref="T:System.EventArgs"/> object that contains the event data.</param>
-        protected override void OnLoad(EventArgs e)
+        protected virtual void OnLoad()
         {
-            base.OnLoad(e);
-
             string relativeWebRoot = Utils.RelativeWebRoot;
             Uri absoluteWebRoot = Utils.AbsoluteWebRoot;
             string instanceName = BlogSettings.Instance.Name;
 
-            if (!Page.IsCallback)
+            var header = new Scripting.PageHeader();
+
+            AddDefaultLanguages();
+
+            header.AddLink("", "contents", "Archive", $"{relativeWebRoot}archive{BlogConfig.FileExtension}");
+            header.AddLink("", "start", instanceName, relativeWebRoot);
+            header.AddLink("application/rsd+xml", "edituri", "RSD", $"{absoluteWebRoot}rsd.axd");
+            header.AddLink("application/rdf+xml", "meta", "SIOC", $"{absoluteWebRoot}sioc.axd");
+            header.AddLink("application/apml+xml", "meta", "APML", $"{absoluteWebRoot}apml.axd");
+            header.AddLink("application/rdf+xml", "meta", "FOAF", $"{absoluteWebRoot}foaf.axd");
+
+            if (string.IsNullOrEmpty(BlogSettings.Instance.AlternateFeedUrl))
             {
-                var header = new Scripting.PageHeader();
-
-                AddDefaultLanguages();
-
-                header.AddLink("", "contents", "Archive", $"{relativeWebRoot}archive{BlogConfig.FileExtension}");
-                header.AddLink("", "start", instanceName, relativeWebRoot);
-                header.AddLink("application/rsd+xml", "edituri", "RSD", $"{absoluteWebRoot}rsd.axd");
-                header.AddLink("application/rdf+xml", "meta", "SIOC", $"{absoluteWebRoot}sioc.axd");
-                header.AddLink("application/apml+xml", "meta", "APML", $"{absoluteWebRoot}apml.axd");
-                header.AddLink("application/rdf+xml", "meta", "FOAF", $"{absoluteWebRoot}foaf.axd");
-
-                if (string.IsNullOrEmpty(BlogSettings.Instance.AlternateFeedUrl))
-                {
-                    header.AddLink("application/rss+xml", "alternate", $"{instanceName} (RSS)", $"{Utils.FeedUrl}");
-                    header.AddLink("application/atom+xml", "alternate", $"{instanceName} (ATOM)", $"{Utils.FeedUrl}?format=atom");
-                }
-                else
-                {
-                    header.AddLink("application/rss+xml", "alternate", instanceName, Utils.FeedUrl);
-                }
-                if (BlogSettings.Instance.EnableOpenSearch)
-                {
-                    header.AddLink("application/opensearchdescription+xml", "search", instanceName, $"{absoluteWebRoot}opensearch.axd");
-                }
-                header.Render(this);
-
-                AddMetaContentType();
-
-                Scripting.Helpers.AddCustomCodeToHead(this);
-                Scripting.Helpers.AddTrackingScript(this);
+                header.AddLink("application/rss+xml", "alternate", $"{instanceName} (RSS)", $"{Utils.FeedUrl}");
+                header.AddLink("application/atom+xml", "alternate", $"{instanceName} (ATOM)", $"{Utils.FeedUrl}?format=atom");
             }
+            else
+            {
+                header.AddLink("application/rss+xml", "alternate", instanceName, Utils.FeedUrl);
+            }
+            if (BlogSettings.Instance.EnableOpenSearch)
+            {
+                header.AddLink("application/opensearchdescription+xml", "search", instanceName, $"{absoluteWebRoot}opensearch.axd");
+            }
+            header.Render(HttpContext);
+
+            AddMetaContentType();
+
+            Scripting.Helpers.AddCustomCodeToHead(this);
+            Scripting.Helpers.AddTrackingScript(this);
         }
 
         /// <summary>
-        /// Raises the <see cref="E:System.Web.UI.Page.PreInit"/> event at the beginning of page initialization.
-        /// Assignes the selected theme to the pages.
+        /// Initializes the page
         /// </summary>
-        /// <param name="e">An <see cref="T:System.EventArgs"/> that contains the event data.</param>
-        protected override void OnPreInit(EventArgs e)
+        protected virtual void OnPreInit()
         {
             bool allowViewing = false;
 
@@ -204,16 +197,15 @@ namespace BlogEngine.Core.Web.Controls
                 allowViewing = true;
 
             if (!allowViewing)
-                Response.Redirect($"{Utils.RelativeWebRoot}Account/login.aspx");
+                Response.Redirect($"{Utils.RelativeWebRoot}Account/login");
 
             MasterPageFile = GetSiteMaster();
 
-            base.OnPreInit(e);
-
-            if (Page.IsPostBack || string.IsNullOrEmpty(Request.QueryString["deletepost"]))
+            string deletePostId = Request.Query["deletepost"];
+            if (string.IsNullOrEmpty(deletePostId))
                 return;
 
-            var post = Post.GetPost(new Guid(Request.QueryString["deletepost"]));
+            var post = Post.GetPost(new Guid(deletePostId));
             if (post == null || !post.CanUserDelete)
                 return;
 
@@ -223,31 +215,23 @@ namespace BlogEngine.Core.Web.Controls
         }
 
         /// <summary>
-        /// Raises the <see cref="E:System.Web.UI.Page.PreRenderComplete"></see> event after 
-        ///     the <see cref="M:System.Web.UI.Page.OnPreRenderComplete(System.EventArgs)"></see> event and before the page is rendered.
+        /// Completes rendering of the page
         /// </summary>
-        /// <param name="e">
-        /// An <see cref="T:System.EventArgs"></see> that contains the event data.
-        /// </param>
-        protected override void OnPreRenderComplete(EventArgs e)
+        protected virtual void OnPreRenderComplete()
         {
-            base.OnPreRenderComplete(e);
             if (BlogSettings.Instance.UseBlogNameInPageTitles)
             {
-                Page.Title = $"{BlogSettings.Instance.Name} | {Page.Title}";
+                ViewData["Title"] = $"{BlogSettings.Instance.Name} | {ViewData["Title"]}";
             }
         }
 
         /// <summary>
-        /// Initializes the <see cref="T:System.Web.UI.HtmlTextWriter"></see> object and calls on the child
-        ///     controls of the <see cref="T:System.Web.UI.Page"></see> to render.
+        /// Renders the page content
         /// </summary>
-        /// <param name="writer">
-        /// The <see cref="T:System.Web.UI.HtmlTextWriter"></see> that receives the page content.
-        /// </param>
-        protected override void Render(HtmlTextWriter writer)
+        /// <param name="writer">The writer to write to</param>
+        protected virtual void Render(TextWriter writer)
         {
-            base.Render(new RewriteFormHtmlTextWriter(writer));
+            // ASP.NET Core handles rendering differently
         }
 
         #endregion
@@ -261,7 +245,7 @@ namespace BlogEngine.Core.Web.Controls
             if(FilePathContains("post.aspx"))
             {
                 string path = $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/{BlogSettings.Instance.Theme}/post.master";
-                if (File.Exists(Server.MapPath(path)))
+                if (System.IO.File.Exists(Path.Combine(_webHostEnvironment.WebRootPath, path.TrimStart('/'))))
                     return path;
             }
 
@@ -270,13 +254,13 @@ namespace BlogEngine.Core.Web.Controls
             if (PageMasterExists)
             {
                 string path = $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/{BlogSettings.Instance.Theme}/page.master";
-                if (File.Exists(Server.MapPath(path)))
+                if (System.IO.File.Exists(Path.Combine(_webHostEnvironment.WebRootPath, path.TrimStart('/'))))
                     return path;
             }
 
             var siteMaster = $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/{BlogSettings.Instance.GetThemeWithAdjustments(null)}/site.master";
 
-            return File.Exists(Server.MapPath(siteMaster))
+            return System.IO.File.Exists(Path.Combine(_webHostEnvironment.WebRootPath, siteMaster.TrimStart('/')))
                 ? siteMaster
                 : $"{Utils.ApplicationRelativeWebRoot}Custom/Themes/Standard/site.master";
         }
@@ -290,7 +274,13 @@ namespace BlogEngine.Core.Web.Controls
 
         private bool FilePathContains(string path)
         {
-            return Request.FilePath.Contains(path, StringComparison.InvariantCultureIgnoreCase);
+            return Request.Path.Value.Contains(path, StringComparison.InvariantCultureIgnoreCase);
+        }
+        public BlogBasePage(RequestDelegate next, IHttpContextAccessor httpContextAccessor, IWebHostEnvironment webHostEnvironment)
+        {
+            _next = next;
+            _httpContextAccessor = httpContextAccessor;
+            _webHostEnvironment = webHostEnvironment;
         }
     }
 }

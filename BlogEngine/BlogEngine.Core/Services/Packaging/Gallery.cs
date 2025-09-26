@@ -1,10 +1,13 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using Newtonsoft.Json;
-using NuGet;
+using NuGet.Common;
+using NuGet.Protocol;
+using NuGet.Protocol.Core.Types;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Threading;
 
 namespace BlogEngine.Core.Packaging
 {
@@ -26,17 +29,18 @@ namespace BlogEngine.Core.Packaging
 
                 foreach (var pkg in packs)
                 {
-                    if (pkg.IsLatestVersion)
+                    // In NuGet.Protocol, we need to check IsListed instead of IsLatestVersion
+                    if (pkg.Identity != null)
                     {
                         var jp = new Package
                         {
-                            Id = pkg.Id,
-                            Authors = pkg.Authors == null ? "unknown" : string.Join(", ", pkg.Authors),
-                            Description = pkg.Description.Length > 140 ? string.Format("{0}...", pkg.Description.Substring(0, 140)) : pkg.Description,
-                            DownloadCount = pkg.DownloadCount,
+                            Id = pkg.Identity.Id,
+                            Authors = pkg.Authors == null ? "unknown" : pkg.Authors,
+                            Description = pkg.Description != null && pkg.Description.Length > 140 ? string.Format("{0}...", pkg.Description.Substring(0, 140)) : pkg.Description,
+                            DownloadCount = pkg.DownloadCount.HasValue ? (int)pkg.DownloadCount.Value : 0,
                             LastUpdated = pkg.Published != null ? pkg.Published.Value.ToString("yyyy-MM-dd HH:mm") : "", // format for sort order to work with strings
-                            Title = string.IsNullOrEmpty(pkg.Title) ? pkg.Id : pkg.Title,
-                            OnlineVersion = pkg.Version.ToString(),
+                            Title = string.IsNullOrEmpty(pkg.Title) ? pkg.Identity.Id : pkg.Title,
+                            OnlineVersion = pkg.Identity.Version.ToString(),
                             Website = pkg.ProjectUrl == null ? null : pkg.ProjectUrl.ToString(),
                             Tags = pkg.Tags,
                             IconUrl = pkg.IconUrl == null ? null : pkg.IconUrl.ToString()
@@ -50,7 +54,7 @@ namespace BlogEngine.Core.Packaging
 
                         if (extras != null && extras.Any())
                         {
-                            var extra = extras.FirstOrDefault(e => e.Id.ToLower() == pkg.Id.ToLower() + "." + pkg.Version);
+                            var extra = extras.FirstOrDefault(e => e.Id.ToLower() == pkg.Identity.Id.ToLower() + "." + pkg.Identity.Version);
 
                             if (extra != null)
                             {
@@ -68,7 +72,7 @@ namespace BlogEngine.Core.Packaging
             catch (Exception ex)
             {
                 Utils.Log("BlogEngine.Core.Packaging.Load", ex);
-            }   
+            }
         }
 
         /// <summary>
@@ -144,10 +148,20 @@ namespace BlogEngine.Core.Packaging
 
         #region Private methods
 
-        static IEnumerable<IPackage> GetNugetPackages()
+        static IEnumerable<IPackageSearchMetadata> GetNugetPackages()
         {
-            var rep = PackageRepositoryFactory.Default.CreateRepository(BlogConfig.GalleryFeedUrl);
-            return rep.GetPackages();
+            var repository = Repository.Factory.GetCoreV3(BlogConfig.GalleryFeedUrl);
+            var resource = repository.GetResourceAsync<PackageSearchResource>().GetAwaiter().GetResult();
+            var searchFilter = new SearchFilter(includePrerelease: false);
+
+            var packages = resource.SearchAsync(
+                string.Empty,
+                searchFilter,
+                0, 100,
+                NuGet.Common.NullLogger.Instance,
+                CancellationToken.None).GetAwaiter().GetResult();
+
+            return packages;
         }
 
         static string DefaultThumbnail(string packageType)

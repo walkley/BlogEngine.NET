@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
     using System;
     using System.Web;
@@ -13,8 +17,10 @@
     ///     to add the capability to stop bandwidth leeching or
     ///     to create a statistics analysis feature upon it.
     /// </remarks>
-    public class FileHandler : IHttpHandler
+    public class FileHandler
     {
+        private RequestDelegate _next = null;
+
         #region Events
 
         /// <summary>
@@ -48,23 +54,7 @@
                 return false;
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that 
-        ///     implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> 
-        ///     object that provides references to the intrinsic server objects 
-        ///     (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+        public async Task Invoke(HttpContext context)
         {
             if (!string.IsNullOrEmpty(context.Request.QueryString["file"]))
             {
@@ -85,7 +75,8 @@
                     var file = BlogService.GetFile($"{Blog.CurrentInstance.StorageLocation}files{fileName}");
                     if (file != null)
                     {
-                        context.Response.AppendHeader("Content-Disposition", $"inline; filename=\"{file.Name}\"");
+                        /* In ASP.NET Core, access Response through the HttpContext parameter */
+context.Response.Headers.Add("Content-Disposition", $"inline; filename=\"{file.Name}\"");
                         SetContentType(context, file.Name);
                         if (Utils.SetConditionalGetHeaders(file.DateCreated.ToUniversalTime()))
                             return;
@@ -106,8 +97,6 @@
                 }
             }
         }
-
-        #endregion
 
         #endregion
 
@@ -163,7 +152,10 @@
             context.Response.AddHeader(
                 "Content-Type", fileName.EndsWith(".pdf") ? "application/pdf" : "application/octet-stream");
         }
-
+        public FileHandler(RequestDelegate next)
+        {
+            _next = next;
+        }
         #endregion
     }
 }

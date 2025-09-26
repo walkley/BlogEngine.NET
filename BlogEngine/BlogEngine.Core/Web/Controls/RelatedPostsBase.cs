@@ -1,14 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Web.Caching;
-using System.Web.UI;
+using Microsoft.AspNetCore.Components;
 
 namespace BlogEngine.Core.Web.Controls
 {
     /// <summary>
     /// Base class for related posts control
     /// </summary>
-    public class RelatedPostsBase : UserControl
+    public class RelatedPostsBase : ComponentBase
     {
         readonly string _cacheKey = "RELATED_POSTS_FOR_";
         int _postCount = 3;
@@ -30,7 +30,7 @@ namespace BlogEngine.Core.Web.Controls
         {
             get { return _descLength; }
             set { _descLength = value; }
-        }    
+        }
 
         /// <summary>
         /// Current post to find related for

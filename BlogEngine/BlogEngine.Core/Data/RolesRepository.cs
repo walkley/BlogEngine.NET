@@ -1,10 +1,11 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
+using Microsoft.AspNetCore.Identity;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Security;
 using System.Reflection;
+using System.Threading.Tasks;
 
 namespace BlogEngine.Core.Data
 {
@@ -13,6 +14,16 @@ namespace BlogEngine.Core.Data
     /// </summary>
     public class RolesRepository : IRolesRepository
     {
+        private readonly RoleManager<IdentityRole> _roleManager;
+
+        /// <summary>
+        /// Constructor
+        /// </summary>
+        /// <param name="roleManager">Role manager</param>
+        public RolesRepository(RoleManager<IdentityRole> roleManager)
+        {
+            _roleManager = roleManager;
+        }
         /// <summary>
         /// Post list
         /// </summary>
@@ -31,8 +42,8 @@ namespace BlogEngine.Core.Data
             if (string.IsNullOrEmpty(filter)) filter = "1 == 1";
             if (string.IsNullOrEmpty(order)) order = "RoleName";
 
-            roles.AddRange(System.Web.Security.Roles.GetAllRoles().Select(r => new RoleItem 
-                { RoleName = r, IsSystemRole = Security.IsSystemRole(r) }));
+            roles.AddRange(_roleManager.Roles.Select(r => new RoleItem
+                { RoleName = r.Name, IsSystemRole = Security.IsSystemRole(r.Name) }));
 
             roles.Sort((r1, r2) => string.Compare(r1.RoleName, r2.RoleName));
 
@@ -50,7 +61,7 @@ namespace BlogEngine.Core.Data
                 throw new System.UnauthorizedAccessException();
 
             var roles = new List<Data.Models.RoleItem>();
-            roles.AddRange(System.Web.Security.Roles.GetAllRoles().Select(r => new Data.Models.RoleItem { RoleName = r, IsSystemRole = Security.IsSystemRole(r) }));
+            roles.AddRange(_roleManager.Roles.Select(r => new Data.Models.RoleItem { RoleName = r.Name, IsSystemRole = Security.IsSystemRole(r.Name) }));
 
             return roles.FirstOrDefault(r => r.RoleName.ToLower() == id.ToLower());
         }
@@ -70,7 +81,7 @@ namespace BlogEngine.Core.Data
             {
                 throw new ApplicationException("Role name is required");
             }
-            else if (Roles.RoleExists(role.RoleName))
+            else if (_roleManager.Roles.Any(r => r.Name == role.RoleName))
             {
                 throw new ApplicationException("Role already exists");
             }
@@ -78,7 +89,7 @@ namespace BlogEngine.Core.Data
             {
                 try
                 {
-                    Roles.CreateRole(role.RoleName);
+                    _roleManager.CreateAsync(new IdentityRole(role.RoleName)).GetAwaiter().GetResult();
                     return FindById(role.RoleName);
                 }
                 catch (Exception ex)
@@ -100,12 +111,13 @@ namespace BlogEngine.Core.Data
             if (!Security.IsAuthorizedTo(Rights.EditRoles))
                 throw new System.UnauthorizedAccessException();
 
-            var updateRole = Roles.GetAllRoles().FirstOrDefault(r => r.ToString() == oldRole);
+            var updateRole = _roleManager.Roles.FirstOrDefault(r => r.Name == oldRole);
 
             if (updateRole == null)
                 throw new ApplicationException("Role not found");
 
-            updateRole = role.RoleName;
+            updateRole.Name = role.RoleName;
+            _roleManager.UpdateAsync(updateRole).GetAwaiter().GetResult();
 
             return true;
         }
@@ -126,7 +138,11 @@ namespace BlogEngine.Core.Data
             try
             {
                 Right.OnRoleDeleting(id);
-                Roles.DeleteRole(id);
+                var role = _roleManager.FindByNameAsync(id).GetAwaiter().GetResult();
+                if (role != null)
+                {
+                    _roleManager.DeleteAsync(role).GetAwaiter().GetResult();
+                }
                 return true;
             }
             catch (Exception ex)
@@ -169,7 +185,7 @@ namespace BlogEngine.Core.Data
                         }
                     }
 
-                    var category = rightDetails == null ? RightCategory.General : rightDetails.Category;             
+                    var category = rightDetails == null ? RightCategory.General : rightDetails.Category;
 
                     var group = groups.FirstOrDefault(g => g.Title == category.ToString());
 
@@ -208,14 +224,14 @@ namespace BlogEngine.Core.Data
 
             var roles = new List<Data.Models.RoleItem>();
 
-            roles.AddRange(System.Web.Security.Roles.GetAllRoles()
-                .Where(r => r != "Anonymous")
-                .Select(r => new Data.Models.RoleItem { 
-                    RoleName = r, 
-                    IsSystemRole = Security.IsSystemRole(r), 
-                    IsChecked = Roles.IsUserInRole(id, r) 
-                })); 
-           
+            roles.AddRange(_roleManager.Roles
+                .Where(r => r.Name != "Anonymous")
+                .Select(r => new Data.Models.RoleItem {
+                    RoleName = r.Name,
+                    IsSystemRole = Security.IsSystemRole(r.Name),
+                    IsChecked = false // Note: This needs to be updated with user role check from UserManager
+                }));
+
             roles.Sort((r1, r2) => string.Compare(r1.RoleName, r2.RoleName));
 
             return roles;

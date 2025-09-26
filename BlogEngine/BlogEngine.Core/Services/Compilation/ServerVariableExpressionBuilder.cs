@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Server Variable Expression Builder
 // </summary>
@@ -6,8 +6,9 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System.Web;
-    using System.Web.Compilation;
+using System.Web;
+using Microsoft.CodeAnalysis;
+    // System.Web.Compilation is not available in .NET 8
 
     /// <summary>
     /// Server Variable Expression Builder

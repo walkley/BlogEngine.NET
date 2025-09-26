@@ -1,8 +1,7 @@
-﻿using System;
-using System.Web.UI.HtmlControls;
+using System;
 using System.Linq;
 using System.Web;
-using System.Web.UI;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace BlogEngine.Core.Web.Controls
 {
@@ -48,19 +47,17 @@ namespace BlogEngine.Core.Web.Controls
         {
             get
             {
-                HtmlGenericControl ul = BindPages();
-                System.IO.StringWriter sw = new System.IO.StringWriter();
-                ul.RenderControl(new HtmlTextWriter(sw));
-                return sw.ToString();
+                TagBuilder ul = BindPages();
+                return ul.ToString();
             }
         }
 
         #endregion
 
-        private HtmlGenericControl BindPages()
+        private TagBuilder BindPages()
         {
             // recursivly get all children of the root page
-            HtmlGenericControl ul = GetChildren(Guid.Empty);
+            TagBuilder ul = GetChildren(Guid.Empty);
 
             // items that will be appended to the end of menu list
             AddMenuItem(ul, Contact, Utils.RelativeWebRoot + "contact.aspx");
@@ -96,14 +93,14 @@ namespace BlogEngine.Core.Web.Controls
             return returnValue;
         }
 
-        HtmlGenericControl GetChildren(Guid parentId)
+        TagBuilder GetChildren(Guid parentId)
         {
-            HtmlGenericControl ul = new HtmlGenericControl("ul");
+            TagBuilder ul = new TagBuilder("ul");
 
             if (!_ulIdSet)
             {
                 ul.Attributes.Add("id", "menu-topmenu");
-                ul.Attributes.Add("class", "menu");
+                ul.AddCssClass("menu");
                 _ulIdSet = true;
 
                 AddMenuItem(ul, Home, Utils.RelativeWebRoot + "default.aspx");
@@ -116,27 +113,27 @@ namespace BlogEngine.Core.Web.Controls
                 {
                     if (page.Parent == parentId)
                     {
-                        HtmlGenericControl li = new HtmlGenericControl("li");
+                        TagBuilder li = new TagBuilder("li");
                         string pageName = HttpUtility.UrlEncode(GetPageName(page.RelativeLink.ToString().ToLower()));
 
-                        HtmlAnchor anc = new HtmlAnchor();
-                        anc.HRef = page.RelativeLink.ToString();
-                        anc.InnerHtml = page.Title;
-                        anc.Title = page.Description;
+                        TagBuilder anc = new TagBuilder("a");
+                        anc.Attributes.Add("href", page.RelativeLink.ToString());
+                        anc.InnerHtml.Append(page.Title);
+                        anc.Attributes.Add("title", page.Description);
 
                         if (pageName == _curPage)
                         {
-                            anc.Attributes.Add("class", "current");
+                            anc.AddCssClass("current");
                         }
 
-                        li.Controls.Add(anc);
+                        li.InnerHtml.AppendHtml(anc);
 
                         if (HasChildren(page.Id))
                         {
-                            HtmlGenericControl subUl = GetChildren(page.Id);
-                            li.Controls.Add(subUl);
+                            TagBuilder subUl = GetChildren(page.Id);
+                            li.InnerHtml.AppendHtml(subUl);
                         }
-                        ul.Controls.Add(li);
+                        ul.InnerHtml.AppendHtml(li);
                     }
                 }
             }
@@ -144,22 +141,22 @@ namespace BlogEngine.Core.Web.Controls
             return ul;
         }
 
-        private void AddMenuItem(HtmlGenericControl ul, string pageName, string pageUrl)
+        private void AddMenuItem(TagBuilder ul, string pageName, string pageUrl)
         {
-            HtmlGenericControl li = new HtmlGenericControl("li");
-            HtmlAnchor anc = new HtmlAnchor();
+            TagBuilder li = new TagBuilder("li");
+            TagBuilder anc = new TagBuilder("a");
 
-            anc.HRef = pageUrl;
-            anc.InnerHtml = pageName;
-            anc.Title = pageName;
+            anc.Attributes.Add("href", pageUrl);
+            anc.InnerHtml.Append(pageName);
+            anc.Attributes.Add("title", pageName);
 
             if (GetPageName(pageUrl).ToLower() == _curPage.ToLower())
             {
-                anc.Attributes.Add("class", "current");
+                anc.AddCssClass("current");
             }
 
-            li.Controls.Add(anc);
-            ul.Controls.Add(li);
+            li.InnerHtml.AppendHtml(anc);
+            ul.InnerHtml.AppendHtml(li);
         }
 
         static string GetPageName(string requestPath)

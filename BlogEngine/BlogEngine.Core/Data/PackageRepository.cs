@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using BlogEngine.Core.Data.Services;
 using BlogEngine.Core.Packaging;
@@ -6,8 +6,9 @@ using BlogEngine.Core.Web.Extensions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Linq.Dynamic;
 using System.Web.Caching;
+using System.Linq.Dynamic.Core;
+
 
 namespace BlogEngine.Core.Data
 {

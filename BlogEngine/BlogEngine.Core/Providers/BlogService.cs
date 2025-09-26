@@ -1,15 +1,15 @@
-﻿using BlogEngine.Core.Packaging;
+using BlogEngine.Core.Packaging;
 
 namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Collections.Specialized;
-    using System.Configuration.Provider;
-    using System.Web.Configuration;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Configuration;
+using System.Configuration.Provider;
 
-    using BlogEngine.Core.DataStore;
-    using BlogEngine.Core.FileSystem;   
+using BlogEngine.Core.DataStore;
+using BlogEngine.Core.FileSystem;
 
     /// <summary>
     /// The proxy class for communication between
@@ -261,14 +261,14 @@ namespace BlogEngine.Core.Providers
         /// Returns a dictionary representing rights and the roles that allow them.
         /// </summary>
         /// <returns>
-        /// 
+        ///
         /// The key must be a string of the name of the Rights enum of the represented Right.
         /// The value must be an IEnumerable of strings that includes only the role names of
         /// roles the right represents.
-        /// 
+        ///
         /// Inheritors do not need to worry about verifying that the keys and values are valid.
         /// This is handled in the Right class.
-        /// 
+        ///
         /// </returns>
         public static IDictionary<string, IEnumerable<string>> FillRights()
         {
@@ -932,7 +932,7 @@ namespace BlogEngine.Core.Providers
                     {
                         // Get a reference to the <blogProvider> section
                         var section =
-                            (BlogProviderSection)WebConfigurationManager.GetSection("BlogEngine/blogProvider");
+                            (BlogProviderSection)ConfigurationManager.GetSection("BlogEngine/blogProvider");
 
                         // Load registered providers and point _provider
                         // to the default provider
@@ -953,7 +953,7 @@ namespace BlogEngine.Core.Providers
                 {
                     if (_fileStorageProvider == null)
                     {
-                        var section = (BlogFileSystemProviderSection)WebConfigurationManager.GetSection("BlogEngine/blogFileSystemProvider");
+                        var section = (BlogFileSystemProviderSection)ConfigurationManager.GetSection("BlogEngine/blogFileSystemProvider");
                         _fileProviders = new BlogFileSystemProviderCollection();
                         ProvidersHelper.InstantiateProviders(section.Providers, _fileProviders, typeof(BlogFileSystemProvider));
                         _fileStorageProvider = _fileProviders[section.DefaultProvider];

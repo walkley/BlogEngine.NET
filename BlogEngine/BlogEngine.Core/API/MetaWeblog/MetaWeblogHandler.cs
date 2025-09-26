@@ -1,4 +1,10 @@
-﻿namespace BlogEngine.Core.API.MetaWeblog
+using Microsoft.AspNetCore.Http;
+
+using System.Collections;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.API.MetaWeblog
 {
     using System;
     using System.Collections.Generic;
@@ -10,8 +16,9 @@
     /// <summary>
     /// HTTP Handler for MetaWeblog API
     /// </summary>
-    internal class MetaWeblogHandler : IHttpHandler
-    {
+    internal class MetaWeblogHandler     {
+        RequestDelegate _next = null;
+
         #region Properties
 
         /// <summary>
@@ -26,24 +33,12 @@
                 return false;
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Process the HTTP Request.  Create XMLRPC request, find method call, process it and create response object and sent it back.
-        /// This is the heart of the MetaWeblog API
-        /// </summary>
-        /// <param name="context">An <see cref="T:System.Web.HttpContext"/> object that provides references to the intrinsic server objects (for example, Request, Response, Session, and Server) used to service HTTP requests.</param>
-        public void ProcessRequest(HttpContext context)
+public async Task Invoke(HttpContext context)
         {
             try
             {
                 var rootUrl = Utils.AbsoluteWebRoot.ToString();
-                    
+
                 // context.Request.Url.ToString().Substring(0, context.Request.Url.ToString().IndexOf("metaweblog.axd"));
                 var input = new XMLRPCRequest(context);
                 var output = new XMLRPCResponse(input.MethodName);
@@ -136,8 +131,6 @@
                 output.Response(context);
             }
         }
-
-        #endregion
 
         #endregion
 
@@ -388,20 +381,35 @@
             if (Security.IsAuthorizedTo(Rights.EditOtherUsers))
             {
                 int total;
-                
+
                 var users = Membership.Provider.GetAllUsers(0, 999, out total);
 
-                authors.AddRange(
-                    users.Cast<MembershipUser>().Select(
-                        user =>
-                        new MWAAuthor
+                // In .NET 8, we need to handle users differently
+                if (users is ICollection usersCollection)
+                {
+                    foreach (var userObj in usersCollection)
+                    {
+// Access properties using reflection
+                        var userType = userObj.GetType();
+                        var userNameProp = userType.GetProperty("UserName");
+                        var emailProp = userType.GetProperty("Email");
+
+                        if (userNameProp != null && emailProp != null)
+                        {
+                            var userNameValue = userNameProp.GetValue(userObj)?.ToString();
+                            var emailValue = emailProp.GetValue(userObj)?.ToString();
+
+                            authors.Add(new MWAAuthor
                             {
-                                user_id = user.UserName,
-                                user_login = user.UserName,
-                                display_name = user.UserName,
-                                user_email = user.Email,
+                                user_id = userNameValue,
+                                user_login = userNameValue,
+                                display_name = userNameValue,
+                                user_email = emailValue,
                                 meta_value = string.Empty
-                            }));
+                            });
+                        }
+                    }
+                }
             }
             else
             {
@@ -708,7 +716,7 @@
                 }))
             {
                 throw new MetaWeblogException("11", "User authentication failed");
-            }    
+            }
 
             var mediaInfo = new MWAMediaInfo();
 
@@ -922,7 +930,7 @@
                 post.Tags.Add(item);
             }
 
-            post.DateCreated = sentPost.postDate == new DateTime() ? 
+            post.DateCreated = sentPost.postDate == new DateTime() ?
                 BlogSettings.Instance.FromUtc() : sentPost.postDate;
 
             post.Save();
@@ -956,7 +964,10 @@
 
             return false;
         }
-
+public MetaWeblogHandler(RequestDelegate next)
+{
+    _next = next;
+}
         #endregion
     }
 }

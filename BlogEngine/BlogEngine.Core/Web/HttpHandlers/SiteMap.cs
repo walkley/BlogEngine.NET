@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
     using System;
     using System.Globalization;
@@ -10,8 +14,10 @@
     /// A blog sitemap suitable for Google Sitemap as well as
     ///     other big search engines such as MSN/Live, Yahoo and Ask.
     /// </summary>
-    public class SiteMap : IHttpHandler
+    public class SiteMap
     {
+        private RequestDelegate _next = null;
+
         #region Properties
 
         /// <summary>
@@ -26,23 +32,7 @@
                 return false;
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that 
-        ///     implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> 
-        ///     object that provides references to the intrinsic server objects 
-        ///     (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+        public async Task Invoke(HttpContext context)
         {
             using (var writer = XmlWriter.Create(context.Response.OutputStream))
             {
@@ -101,9 +91,10 @@
 
             context.Response.ContentType = "text/xml";
         }
-
-        #endregion
-
+        public SiteMap(RequestDelegate next)
+        {
+            _next = next;
+        }
         #endregion
     }
 }

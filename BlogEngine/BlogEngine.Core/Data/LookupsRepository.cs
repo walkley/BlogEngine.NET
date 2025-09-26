@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using System;
 using System.Collections.Generic;
@@ -6,8 +6,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Web;
-using System.Web.Hosting;
 using System.Web.Security;
+using Microsoft.AspNetCore.Hosting;
 
 namespace BlogEngine.Core.Data
 {
@@ -16,7 +16,17 @@ namespace BlogEngine.Core.Data
     /// </summary>
     public class LookupsRepository : ILookupsRepository
     {
+        private readonly IWebHostEnvironment _webHostEnvironment;
         private Lookups lookups = new Lookups();
+
+        /// <summary>
+        /// Constructor with webHostEnvironment injection
+        /// </summary>
+        /// <param name="webHostEnvironment">Web host environment</param>
+        public LookupsRepository(IWebHostEnvironment webHostEnvironment = null)
+        {
+            _webHostEnvironment = webHostEnvironment;
+        }
 
         /// <summary>
         /// List of available cultures
@@ -51,9 +61,9 @@ namespace BlogEngine.Core.Data
             items.Add(new SelectOption { OptionName = "Auto", OptionValue = "Auto" });
             items.Add(new SelectOption { OptionName = "English", OptionValue = "en" });
 
-            if (File.Exists(Path.Combine(HttpRuntime.AppDomainAppPath, "PrecompiledApp.config")))
+            if (File.Exists(Path.Combine(AppContext.BaseDirectory, "PrecompiledApp.config")))
             {
-                var precompiledDir = HttpRuntime.BinDirectory;
+                var precompiledDir = AppContext.BaseDirectory;
                 var translations = Directory.GetFiles(
                     precompiledDir, "App_GlobalResources.resources.dll", SearchOption.AllDirectories);
                 foreach (var translation in translations)
@@ -72,7 +82,9 @@ namespace BlogEngine.Core.Data
             }
             else
             {
-                var path = HostingEnvironment.MapPath($"{Utils.ApplicationRelativeWebRoot}App_GlobalResources/");
+                var path = _webHostEnvironment != null
+                    ? Path.Combine(_webHostEnvironment.WebRootPath, "App_GlobalResources")
+                    : Path.Combine(AppContext.BaseDirectory, "App_GlobalResources");
                 foreach (var file in Directory.GetFiles(path, "labels.*.resx"))
                 {
                     var index = file.LastIndexOf(Path.DirectorySeparatorChar) + 1;

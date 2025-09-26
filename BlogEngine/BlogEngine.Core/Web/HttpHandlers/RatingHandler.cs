@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
     using System;
     using System.Web;
@@ -6,8 +10,10 @@
     /// <summary>
     /// Receives and records all ratings comming in from the rating control.
     /// </summary>
-    public class RatingHandler : IHttpHandler
+    public class RatingHandler
     {
+        private RequestDelegate _next = null;
+
         #region Properties
 
         /// <summary>
@@ -22,23 +28,7 @@
                 return false;
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that 
-        ///     implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> 
-        ///     object that provides references to the intrinsic server objects 
-        ///     (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+public async Task Invoke(HttpContext context)
         {
 
             if (!BlogSettings.Instance.EnableRating || !Security.IsAuthorizedTo(Rights.SubmitRatingsOnPosts))
@@ -74,7 +64,7 @@
                         }
                         catch(Exception)
                         {
-                           
+
                             // Something failed.
                         }
                     }
@@ -82,8 +72,6 @@
                 context.Response.Write("FAIL");
             }
         }
-
-        #endregion
 
         #endregion
 
@@ -127,7 +115,10 @@
             cookie.Value += id;
             context.Response.Cookies.Add(cookie);
         }
-
+        public RatingHandler(RequestDelegate next)
+        {
+            _next = next;
+        }
         #endregion
     }
 }

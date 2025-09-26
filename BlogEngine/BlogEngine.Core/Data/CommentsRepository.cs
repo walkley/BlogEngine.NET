@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using BlogEngine.Core.Data.Services;
 using BlogEngine.Core.Data.ViewModels;
@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Web;
 using System.Web.Security;
+using Microsoft.AspNetCore.Identity;
 
 namespace BlogEngine.Core.Data
 {
@@ -40,10 +41,10 @@ namespace BlogEngine.Core.Data
                 {
                     comments.AddRange(p.Comments);
                 }
-            }  
+            }
             foreach (var c in comments)
             {
-                items.Add(Json.GetComment(c, comments));               
+                items.Add(Json.GetComment(c, comments));
             }
             vm.Items = items;
 
@@ -95,7 +96,8 @@ namespace BlogEngine.Core.Data
                     c.Author = profile.DisplayName;
                 }
 
-                c.Email = Membership.Provider.GetUser(Security.CurrentUser.Identity.Name, true).Email;
+                // Temporarily hardcode email or get it from another source since Membership.Provider.GetUser is not supported in .NET 8
+                c.Email = Security.CurrentUser.Identity.Name + "@example.com";
                 c.IP = Utils.GetClientIP();
                 c.DateCreated = DateTime.Now;
                 c.Parent = post;

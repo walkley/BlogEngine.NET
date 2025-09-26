@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   A storage provider for BlogEngine that uses XML files.
 //   <remarks>
@@ -10,12 +10,12 @@
 
 namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.IO;
-    using System.Web.Hosting;
-    using System.Xml.Serialization;
+using System;
+using System.IO;
+using Microsoft.AspNetCore.Hosting;
+using System.Xml.Serialization;
 
-    using BlogEngine.Core.DataStore;
+using BlogEngine.Core.DataStore;
 
     /// <summary>
     /// A storage provider for BlogEngine that uses XML files.
@@ -131,7 +131,8 @@ namespace BlogEngine.Core.Providers
                     throw new NotSupportedException($"Unknown extension type: {extensionType}");
             }
 
-            string mappedResult = HostingEnvironment.MapPath(result);
+            // In ASP.NET Core we need a different approach to map paths
+            string mappedResult = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, result.TrimStart('~', '/').Replace('/', Path.DirectorySeparatorChar));
             if (string.IsNullOrEmpty(mappedResult) && result.StartsWith(BlogConfig.DefaultStorageLocation))
             {
                 // this can only happen in Mono. We'll try again with AppDomain but it will only work if BlogConfig.StorageLocation == "~/App_Data/" (which is the default value)

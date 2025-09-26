@@ -1,14 +1,15 @@
-﻿namespace BlogEngine.Core.Web.Controls
+namespace BlogEngine.Core.Web.Controls
 {
-    using System.IO;
-    using System.Web;
-    using System.Web.UI;
+using System.IO;
+using System.Web;
+using Microsoft.AspNetCore.SystemWebAdapters;
+using System.Text;
 
     /// <summary>
-    /// The RewriteFormHtmlTextWriter class implements Form action tag rewriting for rewritten pages 
+    /// The RewriteFormHtmlTextWriter class implements Form action tag rewriting for rewritten pages
     ///     on Mono.
     /// </summary>
-    public class RewriteFormHtmlTextWriter : HtmlTextWriter
+    public class RewriteFormHtmlTextWriter : TextWriter
     {
         #region Constructors and Destructors
 
@@ -18,23 +19,17 @@
         /// <param name="writer">
         /// The writer.
         /// </param>
-        public RewriteFormHtmlTextWriter(Html32TextWriter writer)
-            : base(writer)
+        public RewriteFormHtmlTextWriter(TextWriter writer)
         {
-            this.InnerWriter = writer.InnerWriter;
+            this.writer = writer;
         }
 
+        private readonly TextWriter writer;
+
         /// <summary>
-        /// Initializes a new instance of the <see cref="RewriteFormHtmlTextWriter"/> class.
+        /// Gets the encoding used by this TextWriter.
         /// </summary>
-        /// <param name="writer">
-        /// The writer.
-        /// </param>
-        public RewriteFormHtmlTextWriter(TextWriter writer)
-            : base(writer)
-        {
-            this.InnerWriter = writer;
-        }
+        public override Encoding Encoding => writer.Encoding;
 
         #endregion
 
@@ -52,7 +47,7 @@
         /// <param name="encode">
         /// true to encode the attribute and its assigned value; otherwise, false.
         /// </param>
-        public override void WriteAttribute(string name, string value, bool encode)
+        public void WriteAttribute(string name, string value, bool encode)
         {
             // Mono has issues identifying relative paths when the url is rewritten,
             // so we need to place the full path in the form tag's action attribute
@@ -80,9 +75,46 @@
                 }
             }
 
-            base.WriteAttribute(name, value, encode);
+            // Write the attribute directly to the inner writer
+            if (encode)
+            {
+                writer.Write(" {0}=\"{1}\"", name, HttpUtility.HtmlAttributeEncode(value));
+            }
+            else
+            {
+                writer.Write(" {0}=\"{1}\"", name, value);
+            }
         }
 
         #endregion
+
+        /// <summary>
+        /// Forwards all write operations to the underlying TextWriter
+        /// </summary>
+        /// <param name="value">The character to write</param>
+        public override void Write(char value)
+        {
+            writer.Write(value);
+        }
+
+        /// <summary>
+        /// Forwards all write operations to the underlying TextWriter
+        /// </summary>
+        /// <param name="buffer">Character array to write</param>
+        /// <param name="index">Starting index</param>
+        /// <param name="count">Number of characters to write</param>
+        public override void Write(char[] buffer, int index, int count)
+        {
+            writer.Write(buffer, index, count);
+        }
+
+        /// <summary>
+        /// Forwards all write operations to the underlying TextWriter
+        /// </summary>
+        /// <param name="value">String to write</param>
+        public override void Write(string value)
+        {
+            writer.Write(value);
+        }
     }
 }

@@ -1,16 +1,20 @@
-﻿namespace BlogEngine.Core.Web.HttpModules
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Extensions;
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpModules
 {
-    using System;
-    using System.Collections;
-    using System.Net;
-    using System.Threading;
-    using System.Web;
+using System;
+using System.Collections;
+using System.Net;
+using System.Threading;
+// using System.Web;
 
     /// <summary>
     /// Referrer Module
     /// </summary>
-    public class ReferrerModule : IHttpModule
-    {
+    public class ReferrerModule     {
+        private readonly RequestDelegate _next;
         #region Constants and Fields
 
         // private static string _Folder = HttpContext.Current.Server.MapPath("~/App_Data/log/");
@@ -46,27 +50,45 @@
         #region IHttpModule
 
         /// <summary>
-        /// Disposes of the resources (other than memory) used by the 
+        /// Disposes of the resources (other than memory) used by the
         ///     module that implements <see cref="T:System.Web.IHttpModule"></see>.
         /// </summary>
         public void Dispose()
         {
             // Nothing to dispose.
         }
+// This method is used to register events.
+// public void Init(HttpApplication context)
+// {
+//     context.EndRequest += ContextBeginRequest;
+// }
 
-        /// <summary>
-        /// Initializes a module and prepares it to handle requests.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpApplication"></see> that 
-        ///     provides access to the methods, properties, and events common to all application 
-        ///     objects within an ASP.NET application
-        /// </param>
-        public void Init(HttpApplication context)
+/// <summary>
+/// ASP.NET Core middleware processing method
+/// </summary>
+public async Task InvokeAsync(HttpContext context)
+{
+    if (BlogSettings.Instance.EnableReferrerTracking &&
+    context.Request.Path.Value.ToUpperInvariant().Contains(".ASPX") &&
+    context.Request.Headers["Referer"].Count > 0)
+    {
+        Uri referrer = new Uri(context.Request.Headers["Referer"]);
+        if (!referrer.Host.Equals(Utils.AbsoluteWebRoot.Host, StringComparison.OrdinalIgnoreCase) &&
+        !IsSearchEngine(referrer.ToString()))
         {
-            context.EndRequest += ContextBeginRequest;
-        }
+            Guid blogId = Blog.CurrentInstance.Id;
 
+            ThreadPool.QueueUserWorkItem(state =>
+            {
+                Blog.InstanceIdOverride = blogId;
+                BeginRegisterClick(new DictionaryEntry(referrer, new Uri(context.Request.GetEncodedUrl())));
+            });
+        }
+    }
+
+    // Call the next middleware in the pipeline
+    await _next(context);
+}
         #endregion
 
         #endregion
@@ -193,48 +215,11 @@
             refer.Save();
         }
 
-        /// <summary>
-        /// Handles the BeginRequest event of the context control.
-        /// </summary>
-        /// <param name="sender">
-        /// The source of the event.
-        /// </param>
-        /// <param name="e">
-        /// The <see cref="System.EventArgs"/> instance containing the event data.
-        /// </param>
-        private static void ContextBeginRequest(object sender, EventArgs e)
-        {
-            var context = ((HttpApplication)sender).Context;
-            if (!BlogSettings.Instance.EnableReferrerTracking) { return; }
-
-            if (!context.Request.Path.ToUpperInvariant().Contains(".ASPX"))
-            {
-                return;
-            }
-
-            if (context.Request.UrlReferrer == null)
-            {
-                return;
-            }
-
-            var referrer = context.Request.UrlReferrer;
-            if (!referrer.Host.Equals(Utils.AbsoluteWebRoot.Host, StringComparison.OrdinalIgnoreCase) &&
-                !IsSearchEngine(referrer.ToString()))
-            {
-                Guid blogId = Blog.CurrentInstance.Id;
-
-                ThreadPool.QueueUserWorkItem(state =>
-                    {
-                        // because HttpContext is not available within this BG thread
-                        // needed to determine the current blog instance,
-                        // set override value here.
-                        Blog.InstanceIdOverride = blogId;
-
-                        BeginRegisterClick(new DictionaryEntry(referrer, context.Request.Url));
-                    });
-            }
-        }
-
+        // Method removed as it uses HttpApplication which is not available in ASP.NET Core
+public ReferrerModule(RequestDelegate next)
+{
+    _next = next;
+}
         #endregion
     }
 }

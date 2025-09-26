@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpModules
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpModules
 {
     using System;
     using System.Text.RegularExpressions;
@@ -9,8 +13,10 @@
     /// <summary>
     /// Handles pretty URL's and redirects them to the permalinks.
     /// </summary>
-    public class UrlRewrite : IHttpModule
+    public class UrlRewrite
     {
+        RequestDelegate _next = null;
+
         #region Implemented Interfaces
 
         #region IHttpModule
@@ -23,15 +29,12 @@
             // Nothing to dispose
         }
 
-        /// <summary>
-        /// Initializes a module and prepares it to handle requests.
-        /// </summary>
-        /// <param name="context">An <see cref="T:System.Web.HttpApplication"/> that provides access to the methods, properties, and events common to all application objects within an ASP.NET application</param>
+        /* This method is used to register events.
         public void Init(HttpApplication context)
         {
             context.BeginRequest += ContextBeginRequest;
         }
-
+        */
         #endregion
 
         #endregion
@@ -130,7 +133,7 @@
                 url.StartsWith(blogInstance.RelativeWebRoot + "contact.aspx", StringComparison.OrdinalIgnoreCase) ||
                 url.StartsWith(blogInstance.RelativeWebRoot + "search.aspx", StringComparison.OrdinalIgnoreCase) ||
                 url.StartsWith(blogInstance.RelativeWebRoot + "archive.aspx", StringComparison.OrdinalIgnoreCase))
-            { 
+            {
                 string redirectUrl = context.Request.RawUrl;
                 int firstInstance = redirectUrl.IndexOf(".aspx", StringComparison.OrdinalIgnoreCase);
                 if (firstInstance != -1)
@@ -144,7 +147,7 @@
 
         private static void Rewrite(HttpContext context, Blog blogInstance, string url, string path)
         {
-            var urlContainsFileExtension = BlogSettings.Instance.RemoveExtensionsFromUrls ? true : 
+            var urlContainsFileExtension = BlogSettings.Instance.RemoveExtensionsFromUrls ? true :
                 url.IndexOf(BlogConfig.FileExtension, StringComparison.OrdinalIgnoreCase) != -1;
 
             // Utils.Log(string.Format("Rewriting :: {0} :: {1}", url, path));
@@ -257,6 +260,10 @@
                     return;
                 }
             }
+        }
+        public UrlRewrite(RequestDelegate next)
+        {
+            _next = next;
         }
     }
 }

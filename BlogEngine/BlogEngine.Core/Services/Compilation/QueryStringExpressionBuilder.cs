@@ -1,14 +1,14 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Query String Expression Builder
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
 
+using System.Web;
+using Microsoft.AspNetCore.SystemWebAdapters;
+
 namespace BlogEngine.Core.Compilation
 {
-    using System.Web;
-    using System.Web.Compilation;
-
     /// <summary>
     /// Query String Expression Builder
     /// </summary>

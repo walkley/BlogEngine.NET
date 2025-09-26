@@ -1,17 +1,23 @@
-﻿namespace BlogEngine.Core.Web.HttpModules
-{
-    using System;
-    using System.IO.Compression;
-    using System.Web;
-    using System.Web.UI;
-    using System.Net;
-    using BlogEngine.Core.Web.Scripting;
+using Microsoft.AspNetCore.Http;
+using System.Threading.Tasks;
+using System;
+using System.IO;
+using System.IO.Compression;
+using Microsoft.AspNetCore.Components;
+using System.Net;
+using BlogEngine.Core.Web.Scripting;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Primitives;
+using Microsoft.Net.Http.Headers;
 
+namespace BlogEngine.Core.Web.HttpModules
+{
     /// <summary>
-    /// Compresses the output using standard gzip/deflate.
+/// Compresses the output using standard gzip/deflate.
     /// </summary>
-    public sealed class CompressionModule : IHttpModule
+    public sealed class CompressionModule
     {
+        private readonly RequestDelegate _next = null;
         #region Constants and Fields
 
         /// <summary>
@@ -29,7 +35,7 @@
         #region Public Methods
 
         /// <summary>
-        /// Compresses the response stream using either deflate or gzip depending on the client.
+/// Compresses the response stream using either deflate or gzip depending on the client.
         /// </summary>
         /// <param name="context">
         /// The HTTP context to compress.
@@ -42,15 +48,15 @@
                 return;
             }
 
+            // In ASP.NET Core, compression is handled differently
+            // We'll set a flag that can be used to enable response compression middleware
             if (IsEncodingAccepted(Deflate))
             {
-                context.Response.Filter = new DeflateStream(context.Response.Filter, CompressionMode.Compress);
                 WillCompressResponse = true;
                 SetEncoding(Deflate);
             }
             else if (IsEncodingAccepted(Gzip))
             {
-                context.Response.Filter = new GZipStream(context.Response.Filter, CompressionMode.Compress);
                 WillCompressResponse = true;
                 SetEncoding(Gzip);
             }
@@ -64,13 +70,15 @@
         {
             get
             {
-                HttpContext context = HttpContext.Current;
+                var accessor = new HttpContextAccessor();
+                HttpContext context = accessor.HttpContext;
                 if (context == null) { return false; }
                 return context.Items["will-compress-resource"] != null && (bool)context.Items["will-compress-resource"];
             }
             set
             {
-                HttpContext context = HttpContext.Current;
+                var accessor = new HttpContextAccessor();
+                HttpContext context = accessor.HttpContext;
                 if (context == null) { return; }
                 context.Items["will-compress-resource"] = value;
             }
@@ -83,39 +91,26 @@
         #region IHttpModule
 
         /// <summary>
-        /// Disposes of the resources (other than memory) used by the module 
-        ///     that implements <see cref="T:System.Web.IHttpModule"></see>.
+        /// Disposes of the resources (other than memory) used by the module.
         /// </summary>
-        void IHttpModule.Dispose()
+        public void Dispose()
         {
-            // Nothing to dispose; 
+            // Nothing to dispose;
         }
 
-        /// <summary>
-        /// Initializes a module and prepares it to handle requests.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpApplication"></see> 
-        ///     that provides access to the methods, properties, and events common to 
-        ///     all application objects within an ASP.NET application.
-        /// </param>
-        void IHttpModule.Init(HttpApplication context)
+        /* This method is used to register events.
+        public void Init(HttpApplication context)
         {
             context.PreRequestHandlerExecute += ContextPostReleaseRequestState;
             context.Error += new EventHandler(context_Error);
         }
-
+        */
         void context_Error(object sender, EventArgs e)
         {
-            HttpContext context = ((HttpApplication)sender).Context;
-            Exception ex = context.Server.GetLastError();
-
-            // If this CompressionModule will be compressing the response and an unhandled exception
-            // has occurred, remove the WebResourceFilter as that will cause garbage characters to
-            // be sent to the browser instead of a yellow screen of death.
+            // In ASP.NET Core, error handling is different
+            // We just need to reset the compression flag
             if (WillCompressResponse)
             {
-                context.Response.Filter = null;
                 WillCompressResponse = false;
             }
         }
@@ -138,9 +133,10 @@
         /// </returns>
         private static bool IsEncodingAccepted(string encoding)
         {
-            var context = HttpContext.Current;
-            return context.Request.Headers["Accept-encoding"] != null &&
-                   context.Request.Headers["Accept-encoding"].Contains(encoding);
+            var accessor = new HttpContextAccessor();
+            var context = accessor.HttpContext;
+            return context.Request.Headers["Accept-encoding"].ToString() != "" &&
+                   context.Request.Headers["Accept-encoding"].ToString().Contains(encoding);
         }
 
         /// <summary>
@@ -149,45 +145,42 @@
         /// <param name="encoding">The encoding.</param>
         private static void SetEncoding(string encoding)
         {
-            HttpContext.Current.Response.AppendHeader("Content-encoding", encoding);
+            /* Added by CTA: In this context, this is a Controller object */
+            var accessor = new HttpContextAccessor();
+            accessor.HttpContext.Response.Headers.Add("Content-encoding", encoding);
         }
 
         /// <summary>
-        /// Handles the BeginRequest event of the context control.
+        /// Handles the request processing.
         /// </summary>
-        /// <param name="sender">
-        /// The source of the event.
-        /// </param>
-        /// <param name="e">
-        /// The <see cref="System.EventArgs"/> instance containing the event data.
-        /// </param>
-        private static void ContextPostReleaseRequestState(object sender, EventArgs e)
+        /// <param name="context">The HTTP context.</param>
+        public static async Task ProcessRequestAsync(HttpContext context)
         {
-            var context = ((HttpApplication)sender).Context;
-            //System.Diagnostics.Debug.WriteLine("precessing request --->" + context.Request.Path);
-
             // bundled javacripts and styles
-            if (context.Request.Path.Contains("/Scripts/") || context.Request.Path.Contains("/Styles/") || context.Request.Path.EndsWith(".js.axd"))
+            if (context.Request.Path.Value.Contains("/Scripts/") ||
+                context.Request.Path.Value.Contains("/Styles/") ||
+                context.Request.Path.Value.EndsWith(".js.axd"))
             {
-                if (!context.Request.Path.EndsWith(".js", StringComparison.OrdinalIgnoreCase) &&
-                    !context.Request.Path.EndsWith(".css", StringComparison.OrdinalIgnoreCase) &&
-                    !context.Request.Path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) &&
-                    !context.Request.Path.EndsWith(".swf", StringComparison.OrdinalIgnoreCase))
+                if (!context.Request.Path.Value.EndsWith(".js", StringComparison.OrdinalIgnoreCase) &&
+                    !context.Request.Path.Value.EndsWith(".css", StringComparison.OrdinalIgnoreCase) &&
+                    !context.Request.Path.Value.EndsWith(".png", StringComparison.OrdinalIgnoreCase) &&
+                    !context.Request.Path.Value.EndsWith(".swf", StringComparison.OrdinalIgnoreCase))
                 {
                     SetHeaders(context);
                     CompressResponse(context);
                 }
             }
 
-            // only when page is requested
-            if (context.CurrentHandler is Page && context.Request["HTTP_X_MICROSOFTAJAX"] == null && (context.Request.HttpMethod == "GET" || context.Request.HttpMethod == "POST"))
+            // only when standard page is requested
+            if ((context.Request.Method == "GET" || context.Request.Method == "POST") &&
+                !context.Request.Headers.ContainsKey("X-MicrosoftAjax"))
             {
                 CompressResponse(context);
 
-                if (!context.Request.Path.Contains("/admin/", StringComparison.OrdinalIgnoreCase))
+                if (!context.Request.Path.Value.Contains("/admin/", StringComparison.OrdinalIgnoreCase))
                 {
-                    context.Response.Filter = new WebResourceFilter(context.Response.Filter);
                     WillCompressResponse = true;
+                    // Note: WebResourceFilter not needed in ASP.NET Core as we use middleware
                 }
             }
         }
@@ -195,29 +188,43 @@
         private static void SetHeaders(HttpContext context)
         {
             var response = context.Response;
-            var cache = response.Cache;
 
-            cache.VaryByHeaders["Accept-Encoding"] = true;
-            cache.SetExpires(DateTime.UtcNow.AddDays(30));
-            cache.SetMaxAge(new TimeSpan(365, 0, 0, 0));
-            cache.SetRevalidation(HttpCacheRevalidation.AllCaches);
+            // Set cache headers
+            response.Headers[HeaderNames.Vary] = "Accept-Encoding";
+            response.Headers[HeaderNames.Expires] = DateTime.UtcNow.AddDays(30).ToString("R");
+            response.Headers[HeaderNames.CacheControl] = "public, max-age=31536000";
 
-            var etag = $"\"{context.Request.Path.GetHashCode()}\"";
-            var incomingEtag = context.Request.Headers["If-None-Match"];
+            var etag = $"\"{context.Request.Path.Value.GetHashCode()}\"";
+            StringValues incomingEtag = context.Request.Headers[HeaderNames.IfNoneMatch];
 
-            cache.SetETag(etag);
-            cache.SetCacheability(HttpCacheability.Public);
+            response.Headers[HeaderNames.ETag] = etag;
 
-            if (String.Compare(incomingEtag, etag) != 0)
+            if (!StringValues.IsNullOrEmpty(incomingEtag) && incomingEtag.ToString() == etag)
             {
-                return;
+                context.Response.Clear();
+                context.Response.StatusCode = (int)HttpStatusCode.NotModified;
+                var responseFeaturesFeature = context.Features.Get<IHttpResponseFeature>();
+                if (responseFeaturesFeature != null)
+                {
+                    responseFeaturesFeature.ReasonPhrase = "Not Modified";
+                }
             }
-
-            response.Clear();
-            response.StatusCode = (int)HttpStatusCode.NotModified;
-            response.SuppressContent = true;
+        }
+        public CompressionModule(RequestDelegate next)
+        {
+            _next = next;
         }
 
+        /// <summary>
+        /// Invoke the middleware
+        /// </summary>
+        /// <param name="context">The HTTP context</param>
+        /// <returns>A task representing the asynchronous operation</returns>
+        public async Task InvokeAsync(HttpContext context)
+        {
+            await ProcessRequestAsync(context);
+            await _next(context);
+        }
         #endregion
     }
 }

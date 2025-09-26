@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Session Expression Editor
 // </summary>
@@ -6,13 +6,12 @@
 
 namespace BlogEngine.Core.Compilation.Design
 {
-    using System;
-    using System.Web.UI.Design;
+using System;
 
     /// <summary>
     /// Session Expression Editor
     /// </summary>
-    public class SessionExpressionEditor : ExpressionEditor
+    public class SessionExpressionEditor
     {
         #region Public Methods
 
@@ -34,7 +33,7 @@ namespace BlogEngine.Core.Compilation.Design
         /// <returns>
         /// The object referenced by the evaluated expression string, if the expression evaluation succeeded; otherwise, null.
         /// </returns>
-        public override object EvaluateExpression(
+        public object EvaluateExpression(
             string expression, object parseTimeData, Type propertyType, IServiceProvider serviceProvider)
         {
             return string.Concat("[Session:", expression, "]");

@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Server Variable Expression Editor
 // </summary>
@@ -8,14 +8,14 @@ namespace BlogEngine.Core.Compilation.Design
 {
     using System;
     using System.Collections.Generic;
-    using System.ComponentModel;
-    using System.Globalization;
-    using System.Web.UI.Design;
+using System.ComponentModel;
+using System.ComponentModel.Design;
+using System.Globalization;
 
     /// <summary>
     /// Server Variable Expression Editor
     /// </summary>
-    public class ServerVariableExpressionEditor : ExpressionEditor
+    public class ServerVariableExpressionEditor
     {
         #region Public Methods
 
@@ -37,7 +37,7 @@ namespace BlogEngine.Core.Compilation.Design
         /// <returns>
         /// The object referenced by the evaluated expression string, if the expression evaluation succeeded; otherwise, null.
         /// </returns>
-        public override object EvaluateExpression(
+        public object EvaluateExpression(
             string expression, object parseTimeData, Type propertyType, IServiceProvider serviceProvider)
         {
             return string.Concat("[ServerVariable:", expression, "]");
@@ -55,7 +55,7 @@ namespace BlogEngine.Core.Compilation.Design
         /// <returns>
         /// An <see cref="T:System.Web.UI.Design.ExpressionEditorSheet"/> that defines the custom expression properties.
         /// </returns>
-        public override ExpressionEditorSheet GetExpressionEditorSheet(
+        public object GetExpressionEditorSheet(
             string expression, IServiceProvider serviceProvider)
         {
             return new ServerVariableExpressionEditorSheet(expression, this, serviceProvider);
@@ -66,7 +66,7 @@ namespace BlogEngine.Core.Compilation.Design
         /// <summary>
         /// Server Variable Expression Editor Sheet
         /// </summary>
-        private class ServerVariableExpressionEditorSheet : ExpressionEditorSheet
+    private class ServerVariableExpressionEditorSheet
         {
             #region Constants and Fields
 
@@ -93,7 +93,7 @@ namespace BlogEngine.Core.Compilation.Design
             /// </param>
             public ServerVariableExpressionEditorSheet(
                 string expression, ServerVariableExpressionEditor owner, IServiceProvider serviceProvider)
-                : base(serviceProvider)
+
             {
                 this.ServerVariableName = expression;
                 this.owner = owner;
@@ -109,7 +109,7 @@ namespace BlogEngine.Core.Compilation.Design
             /// <value></value>
             /// <returns>true, if the expression string is valid; otherwise false.
             /// </returns>
-            public override bool IsValid
+            public bool IsValid
             {
                 get
                 {
@@ -134,7 +134,7 @@ namespace BlogEngine.Core.Compilation.Design
             /// <returns>
             /// The custom expression string for the current property values.
             /// </returns>
-            public override string GetExpression()
+            public string GetExpression()
             {
                 return this.ServerVariableName;
             }

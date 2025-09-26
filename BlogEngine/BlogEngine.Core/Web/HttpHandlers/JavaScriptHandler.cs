@@ -1,21 +1,26 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+using Microsoft.Net.Http.Headers;
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
     using System;
     using System.Net;
     using System.Web;
 
     /// <summary>
-    /// Removes whitespace in all stylesheets added to the 
+    /// Removes whitespace in all stylesheets added to the
     ///     header of the HTML document in site.master.
     /// </summary>
     /// <remarks>
-    /// 
-    /// This handler uses an external library to perform minification of scripts. 
+    ///
+    /// This handler uses an external library to perform minification of scripts.
     /// See the BlogEngine.Core.JavascriptMinifier class for more details.
-    /// 
+    ///
     /// </remarks>
-    public class JavaScriptHandler : IHttpHandler
-    {
+    public class JavaScriptHandler     {
+        private readonly RequestDelegate _next = null;
+
         #region Properties
 
         /// <summary>
@@ -30,21 +35,7 @@
                 return false;
             }
         }
-
-        #endregion
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom 
-        ///     HttpHandler that implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> object that provides 
-        ///     references to the intrinsic server objects 
-        ///     (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+        public async Task Invoke(HttpContext context)
         {
             var request = context.Request;
             string fileName = request.FilePath;
@@ -88,10 +79,9 @@
             response.ContentType = "text/javascript";
             var cache = response.Cache;
 
-            cache.VaryByHeaders["Accept-Encoding"] = true;
-            cache.SetExpires(DateTime.Now.ToUniversalTime().AddDays(7));
-            cache.SetMaxAge(new TimeSpan(30, 0, 0, 0));
-            cache.SetRevalidation(HttpCacheRevalidation.AllCaches);
+            response.Headers[HeaderNames.Vary] = "Accept-Encoding";
+            response.Headers[HeaderNames.Expires] = DateTime.Now.ToUniversalTime().AddDays(7).ToString("R");
+            response.Headers[HeaderNames.CacheControl] = "public, max-age=" + (30 * 24 * 60 * 60);
 
             var etag = $"\"{hash}\"";
             var incomingEtag = context.Request.Headers["If-None-Match"];
@@ -108,7 +98,10 @@
             response.StatusCode = (int)HttpStatusCode.NotModified;
             response.SuppressContent = true;
         }
-
+        public JavaScriptHandler(RequestDelegate next)
+        {
+            _next = next;
+        }
         #endregion
     }
 }

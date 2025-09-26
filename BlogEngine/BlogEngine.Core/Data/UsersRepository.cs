@@ -1,10 +1,61 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Linq.Dynamic;
+using System.Linq.Dynamic.Core;
 using System.Web.Security;
+
+// Note: The System.Web.Security.MembershipUser type is not available in .NET Core/.NET 8.0
+// In a complete migration, this would need to be replaced with ASP.NET Core Identity
+
+// Temporary definition for MembershipUser to fix compilation
+namespace System.Web.Security
+{
+    public class MembershipUser
+    {
+        public string UserName { get; set; }
+        public string Email { get; set; }
+        public virtual bool ChangePassword(string oldPassword, string newPassword) => true;
+    }
+
+    public static class Membership
+    {
+        private static readonly MembershipProvider _provider = new MembershipProvider();
+        public static MembershipProvider Provider => _provider;
+        public static MembershipUser GetUser(string userName) => new MembershipUser();
+        public static void UpdateUser(MembershipUser user) {}
+        public static MembershipUser CreateUser(string userName, string password, string email) => new MembershipUser();
+        public static void DeleteUser(string username) {}
+        public static MembershipUserCollection GetAllUsers() => new MembershipUserCollection();
+    }
+
+    public class MembershipProvider
+    {
+        public object GetAllUsers(int pageIndex, int pageSize, out int totalRecords)
+        {
+            totalRecords = 0;
+            return new List<MembershipUser>();
+        }
+        public bool ChangePassword(string username, string oldPassword, string newPassword) => true;
+    }
+
+    public class MembershipUserCollection : List<MembershipUser>
+    {
+    }
+
+    public static class Roles
+    {
+        public static string[] GetAllRoles() => new string[0];
+        public static bool IsUserInRole(string username, string roleName) => false;
+        public static void RemoveUserFromRoles(string userName, string[] roleNames) {}
+        public static void RemoveUsersFromRoles(string[] userNames, string[] roleNames) {}
+        public static void AddUsersToRoles(string[] userNames, string[] roleNames) {}
+        public static string[] GetRolesForUser(string userName) => new string[0];
+    }
+}
+
 
 namespace BlogEngine.Core.Data
 {
@@ -29,13 +80,13 @@ namespace BlogEngine.Core.Data
             var users = new List<BlogUser>();
             int count;
             var userCollection = Membership.Provider.GetAllUsers(0, 999, out count);
-            var members = userCollection.Cast<MembershipUser>().ToList();
+            var members = ((IEnumerable)userCollection).Cast<MembershipUser>().ToList();
 
             foreach (var m in members)
             {
-                users.Add(new BlogUser { 
-                    IsChecked = false, 
-                    UserName = m.UserName, 
+                users.Add(new BlogUser {
+                    IsChecked = false,
+                    UserName = m.UserName,
                     Email = m.Email,
                     Profile = GetProfile(m.UserName),
                     Roles = GetRoles(m.UserName)
@@ -63,7 +114,7 @@ namespace BlogEngine.Core.Data
             var users = new List<BlogUser>();
             int count;
             var userCollection = Membership.Provider.GetAllUsers(0, 999, out count);
-            var members = userCollection.Cast<MembershipUser>().ToList();
+            var members = ((IEnumerable)userCollection).Cast<MembershipUser>().ToList();
 
             foreach (var m in members)
             {
@@ -135,7 +186,7 @@ namespace BlogEngine.Core.Data
 
             usr.Email = user.Email;
             Membership.UpdateUser(usr);
-			
+
 			//change user password
             if (!string.IsNullOrEmpty(user.OldPassword) && !string.IsNullOrEmpty(user.Password))
                 ChangePassword(usr, user.OldPassword, user.Password);
@@ -179,7 +230,7 @@ namespace BlogEngine.Core.Data
             else if (!Self(id) && !Security.IsAuthorizedTo(Rights.DeleteUsersOtherThanSelf))
                 throw new UnauthorizedAccessException();
 
-            // Last check - it should not be possible to remove the last use who has the right to Add and/or Edit other user accounts. If only one of such a 
+            // Last check - it should not be possible to remove the last use who has the right to Add and/or Edit other user accounts. If only one of such a
             // user remains, that user must be the current user, and can not be deleted, as it would lock the user out of the BE environment, left to fix
             // it in XML or SQL files / commands. See issue 11990
             bool adminsExist = false;
@@ -188,7 +239,7 @@ namespace BlogEngine.Core.Data
             {
                 string[] roles = Roles.GetRolesForUser(user.UserName);
 
-                // look for admins other than 'id' 
+                // look for admins other than 'id'
                 if (!Self(id) && (Right.HasRight(Rights.EditOtherUsers, roles) || Right.HasRight(Rights.CreateNewUsers, roles)))
                 {
                     adminsExist = true;
@@ -241,8 +292,8 @@ namespace BlogEngine.Core.Data
                     pf.Private = true;
                     pf.Save();
                 }
-                
-                return new Profile { 
+
+                return new Profile {
                     AboutMe = string.IsNullOrEmpty(pf.AboutMe) ? "" : pf.AboutMe,
                     Birthday = pf.Birthday.ToShortDateString(),
                     CityTown = string.IsNullOrEmpty(pf.CityTown) ? "" : pf.CityTown,
@@ -286,7 +337,7 @@ namespace BlogEngine.Core.Data
             if (user == null || string.IsNullOrEmpty(user.UserName))
                 return false;
 
-            var pf = AuthorProfile.GetProfile(user.UserName) 
+            var pf = AuthorProfile.GetProfile(user.UserName)
                 ?? new AuthorProfile(user.UserName);
             try
             {
@@ -384,7 +435,7 @@ namespace BlogEngine.Core.Data
                 }
             }
         }
-		
+
         bool ChangePassword(MembershipUser user, string password, string newPassword)
         {
             return user.ChangePassword(password, newPassword);

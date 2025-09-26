@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Code Expression Editor
 // </summary>
@@ -6,8 +6,20 @@
 
 namespace BlogEngine.Core.Compilation.Design
 {
-    using System;
-    using System.Web.UI.Design;
+using System;
+    // System.Web.UI.Design doesn't exist in .NET Core
+    // Creating a placeholder implementation
+
+    /// <summary>
+    /// Placeholder base class for ExpressionEditor
+    /// </summary>
+    public abstract class ExpressionEditor
+    {
+        public virtual object EvaluateExpression(string expression, object parseTimeData, Type propertyType, IServiceProvider serviceProvider)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// Code Expression Editor

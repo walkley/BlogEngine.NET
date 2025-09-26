@@ -1,9 +1,10 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BlogEngine.Core.Web.Scripting
 {
@@ -12,7 +13,8 @@ namespace BlogEngine.Core.Web.Scripting
     /// </summary>
     public class PageHeader
     {
-        List<LiteralControl> HeaderLinks = new List<LiteralControl>();
+        // Store HTML as strings instead of UI controls
+        List<string> HeaderLinks = new List<string>();
 
         /// <summary>
         /// Add link to collection
@@ -23,68 +25,72 @@ namespace BlogEngine.Core.Web.Scripting
         /// <param name="href">Href</param>
         public void AddLink(string type, string rel, string title, string href)
         {
-            var link = new LiteralControl();
-
             var ptrn = "\n\t<link rel=\"{0}\" title=\"{1}\" href=\"{2}\" />";
+            string linkText;
+
             if (!string.IsNullOrEmpty(type))
             {
                 ptrn = "\n\t<link type=\"{0}\" rel=\"{1}\" title=\"{2}\" href=\"{3}\" />";
-                link.Text = string.Format(ptrn, type, rel, title, href);
+                linkText = string.Format(ptrn, type, rel, title, href);
             }
             else
             {
-                link.Text = string.Format(ptrn, rel, title, href);
+                linkText = string.Format(ptrn, rel, title, href);
             }
-            if (!HeaderLinks.Contains(link))
+
+            if (!HeaderLinks.Contains(linkText))
             {
-                HeaderLinks.Add(link);
+                HeaderLinks.Add(linkText);
             }
         }
 
         /// <summary>
         /// Render links by adding them to the page header
         /// </summary>
-        /// <param name="page">Base page</param>
-        public void Render(System.Web.UI.Page page)
+        /// <param name="httpContext">Current HTTP context</param>
+        public void Render(HttpContext httpContext)
         {
-            int idx = 0;
-            foreach (var link in HeaderLinks)
-            {
-                page.Header.Controls.AddAt(idx, link);
-                idx++;
-            }
-            foreach (var style in GetStyles())
-            {
-                page.Header.Controls.AddAt(idx, style);
-                idx++;
-            }
+            // For ASP.NET Core, we'll need a different approach to inject headers
+            // This is a stub implementation that would need to be completed with
+            // proper ASP.NET Core techniques for header injection
 
-            idx = GetIndex(page);
-            foreach (var script in GetScripts())
+            var items = new List<string>();
+            items.AddRange(HeaderLinks);
+
+            var styles = GetStyles();
+            items.AddRange(styles);
+
+            var scripts = GetScripts();
+            items.AddRange(scripts);
+
+            // Store these in a ViewData or similar mechanism that can be accessed by layout
+            if (httpContext.Items["HeaderItems"] == null)
+                httpContext.Items["HeaderItems"] = items;
+            else
             {
-                page.Header.Controls.AddAt(idx, script);
-                idx++;
+                var existingItems = (List<string>)httpContext.Items["HeaderItems"];
+                existingItems.AddRange(items);
             }
         }
 
         #region Private Methods
 
-        List<LiteralControl> GetStyles()
+        List<string> GetStyles()
         {
-            var headerStyles = new List<LiteralControl>();
+            var headerStyles = new List<string>();
             var tmpl = "\n\t<link href=\"{0}\" rel=\"stylesheet\" type=\"text/css\" />";
 
             foreach (var f in GetFiles($"{Utils.ApplicationRelativeWebRoot}Content/Auto"))
             {
                 var href = $"{Utils.ApplicationRelativeWebRoot}Content/Auto/{f}";
-                headerStyles.Add(new LiteralControl(string.Format(tmpl, href)));
+                headerStyles.Add(string.Format(tmpl, href));
             }
             return headerStyles;
         }
 
-        List<LiteralControl> GetScripts()
+        List<string> GetScripts()
         {
-            var headerScripts = new List<LiteralControl>();
+            var headerScripts = new List<string>();
             var tmpl = "\n\t<script type=\"text/javascript\" src=\"{0}\"></script>";
             var lang = BlogSettings.Instance.Language;
 
@@ -93,12 +99,12 @@ namespace BlogEngine.Core.Web.Scripting
                 lang = BlogSettings.Instance.Culture;
 
             var rsrc = HttpHandlers.ResourceHandler.GetScriptPath(new CultureInfo(lang));
-            headerScripts.Add(new LiteralControl(string.Format(tmpl, rsrc)));
+            headerScripts.Add(string.Format(tmpl, rsrc));
 
             foreach (var f in GetFiles($"{Utils.ApplicationRelativeWebRoot}Scripts/Auto"))
             {
                 var href = $"{Utils.ApplicationRelativeWebRoot}Scripts/Auto/{f}";
-                headerScripts.Add(new LiteralControl(string.Format(tmpl, href)));
+                headerScripts.Add(string.Format(tmpl, href));
             }
             return headerScripts;
         }
@@ -106,7 +112,8 @@ namespace BlogEngine.Core.Web.Scripting
         static List<string> GetFiles(string url)
         {
             List<string> files = new List<string>();
-            string path = System.Web.HttpContext.Current.Server.MapPath(url);
+            // In ASP.NET Core, we use a different approach to map paths
+            string path = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", url.TrimStart('/'));
 
             var folder = new DirectoryInfo(path);
             if (folder.Exists)
@@ -117,61 +124,6 @@ namespace BlogEngine.Core.Web.Scripting
                 }
             }
             return files;
-        }
-
-        static int GetIndex(System.Web.UI.Page page)
-        {
-            // insert global scripts just before first script tag in the header
-            // or after last css style tag if no script tags in the header found
-            int cnt = 0;
-            int idx = 0;
-            string ctrlText = "";
-
-            foreach (Control ctrl in page.Header.Controls)
-            {
-                cnt++;
-                try
-                {
-                    if (ctrl.GetType() == typeof(LiteralControl))
-                    {
-                        LiteralControl lc = (LiteralControl)ctrl;
-                        ctrlText = lc.Text.ToLower();
-                    }
-                    if (ctrl.GetType() == typeof(Literal))
-                    {
-                        Literal lc = (Literal)ctrl;
-                        ctrlText = lc.Text.ToLower();
-                    }
-                    if (ctrl.GetType() == typeof(DataBoundLiteralControl))
-                    {
-                        DataBoundLiteralControl lc = (DataBoundLiteralControl)ctrl;
-                        ctrlText = lc.Text.ToLower();
-                    }
-                    if (ctrl.GetType() == typeof(HtmlLink))
-                    {
-                        HtmlLink hl = (HtmlLink)ctrl;
-                        if (!string.IsNullOrEmpty(hl.Attributes["type"]))
-                        {
-                            ctrlText = hl.Attributes["type"].ToLower();
-                        }
-                    }
-                    if (ctrlText.Contains("text/css"))
-                        idx = cnt;
-
-                    if (ctrlText.Contains("text/javascript"))
-                    {
-                        idx = cnt;
-                        // offset by 1 as we need inject before
-                        if (idx > 1) idx = idx - 1;
-                        break;
-                    }
-                }
-                catch
-                {
-                    break;
-                }
-            }
-            return idx;
         }
 
         #endregion

@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
     using System;
     using System.Collections.Generic;
@@ -14,13 +18,15 @@
     /// Implements a custom handler to synchronously process HTTP Web requests for a syndication feed.
     /// </summary>
     /// <remarks>
-    /// This handler can generate syndication feeds in a variety of formats and filtering 
+    /// This handler can generate syndication feeds in a variety of formats and filtering
     ///     options based on the query string parmaeters provided.
     /// </remarks>
     /// <seealso cref="IHttpHandler"/>
     /// <seealso cref="SyndicationGenerator"/>
-    public class SyndicationHandler : IHttpHandler
+    public class SyndicationHandler
     {
+        private readonly RequestDelegate _next;
+
         #region Properties
 
         /// <summary>
@@ -34,22 +40,7 @@
                 return false;
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that implements 
-        ///     the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> object that provides references 
-        ///     to the intrinsic server objects (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+public async Task Invoke(HttpContext context)
         {
             if (!Security.IsAuthorizedTo(Rights.ViewPublicPosts))
             {
@@ -66,7 +57,7 @@
             {
                 // Shorten the list to the number of posts stated in the settings, except for the comment feed.
                 var max = BlogSettings.Instance.PostsPerFeed;
-                
+
                 // usually we want to restrict number of posts for subscribers to latest
                 // but it can be overriden in query string to bring any number of items
                 if (!string.IsNullOrEmpty(context.Request.QueryString["maxitems"]))
@@ -89,8 +80,6 @@
             var generator = new SyndicationGenerator(BlogSettings.Instance, Category.Categories);
             generator.WriteFeed(format, context.Response.OutputStream, list, title);
         }
-
-        #endregion
 
         #endregion
 
@@ -202,7 +191,8 @@
                     context.Response.Clear();
                     context.Response.Write(ex.Message);
                     context.Response.ContentType = "text/plain";
-                    context.Response.AppendHeader("Content-Disposition", "inline; filename=\"error.txt\"");
+                    /* Added by CTA: In this context, this is a Controller object */
+                    context.Response.Headers.Add("Content-Disposition", "inline; filename=\"error.txt\"");
                     context.Response.End();
                 }
             }
@@ -367,12 +357,14 @@
             {
                 case SyndicationFormat.Atom:
                     context.Response.ContentType = "application/atom+xml";
-                    context.Response.AppendHeader("Content-Disposition", "inline; filename=atom.xml");
+                    /* Added by CTA: In this context, this is a Controller object */
+                    context.Response.Headers.Add("Content-Disposition", "inline; filename=atom.xml");
                     break;
 
                 case SyndicationFormat.Rss:
                     context.Response.ContentType = "application/rss+xml";
-                    context.Response.AppendHeader("Content-Disposition", "inline; filename=rss.xml");
+                    /* Added by CTA: In this context, this is a Controller object */
+                    context.Response.Headers.Add("Content-Disposition", "inline; filename=rss.xml");
                     break;
             }
 
@@ -394,7 +386,10 @@
             context.Response.StatusCode = 404;
             context.Response.End();
         }
-
+        public SyndicationHandler(RequestDelegate next)
+        {
+            _next = next;
+        }
         #endregion
     }
 }

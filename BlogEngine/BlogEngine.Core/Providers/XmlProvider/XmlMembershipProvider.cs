@@ -1,17 +1,157 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Collections.Specialized;
-    using System.Configuration.Provider;
-    using System.Globalization;
-    using System.Linq;
-    using System.Security.Permissions;
-    using System.Web;
-    using System.Web.Hosting;
-    using System.Web.Security;
-    using System.Xml;
-    using System.IO;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Configuration.Provider;
+using System.Globalization;
+using System.Linq;
+using System.Security.Permissions;
+using System.Xml;
+using System.IO;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.FileProviders;
+
+    /// <summary>
+    /// Custom MembershipProvider and MembershipPasswordFormat implementations for .NET 8.0
+    /// </summary>
+    public enum MembershipPasswordFormat
+    {
+        Clear = 0,
+        Hashed = 1,
+        Encrypted = 2
+    }
+
+    /// <summary>
+    /// Base class for membership providers
+    /// </summary>
+    public abstract class MembershipProvider : ProviderBase
+    {
+        public abstract string ApplicationName { get; set; }
+        public abstract bool EnablePasswordReset { get; }
+        public abstract bool EnablePasswordRetrieval { get; }
+        public abstract int MaxInvalidPasswordAttempts { get; }
+        public abstract int MinRequiredNonAlphanumericCharacters { get; }
+        public abstract int MinRequiredPasswordLength { get; }
+        public abstract int PasswordAttemptWindow { get; }
+        public abstract MembershipPasswordFormat PasswordFormat { get; }
+        public abstract string PasswordStrengthRegularExpression { get; }
+        public abstract bool RequiresQuestionAndAnswer { get; }
+        public abstract bool RequiresUniqueEmail { get; }
+
+        public abstract bool ChangePassword(string username, string oldPassword, string newPassword);
+        public abstract bool ChangePasswordQuestionAndAnswer(string username, string password, string newPasswordQuestion, string newPasswordAnswer);
+        public abstract MembershipUser CreateUser(string username, string password, string email, string passwordQuestion, string passwordAnswer, bool approved, object providerUserKey, out MembershipCreateStatus status);
+        public abstract bool DeleteUser(string username, bool deleteAllRelatedData);
+        public abstract MembershipUserCollection FindUsersByEmail(string emailToMatch, int pageIndex, int pageSize, out int totalRecords);
+        public abstract MembershipUserCollection FindUsersByName(string usernameToMatch, int pageIndex, int pageSize, out int totalRecords);
+        public abstract MembershipUserCollection GetAllUsers(int pageIndex, int pageSize, out int totalRecords);
+        public abstract int GetNumberOfUsersOnline();
+        public abstract string GetPassword(string username, string answer);
+        public abstract MembershipUser GetUser(string username, bool userIsOnline);
+        public abstract MembershipUser GetUser(object providerUserKey, bool userIsOnline);
+        public abstract string GetUserNameByEmail(string email);
+        public abstract string ResetPassword(string username, string answer);
+        public abstract bool UnlockUser(string userName);
+        public abstract void UpdateUser(MembershipUser user);
+        public abstract bool ValidateUser(string username, string password);
+    }
+
+    /// <summary>
+    /// Status codes for CreateUser method
+    /// </summary>
+    public enum MembershipCreateStatus
+    {
+        Success = 0,
+        InvalidUserName = 1,
+        InvalidPassword = 2,
+        InvalidQuestion = 3,
+        InvalidAnswer = 4,
+        InvalidEmail = 5,
+        DuplicateUserName = 6,
+        DuplicateEmail = 7,
+        UserRejected = 8,
+        InvalidProviderUserKey = 9,
+        DuplicateProviderUserKey = 10,
+        ProviderError = 11
+    }
+
+    /// <summary>
+    /// MembershipUser class
+    /// </summary>
+    public class MembershipUser
+    {
+        public MembershipUser(
+            string providerName,
+            string name,
+            object providerUserKey,
+            string email,
+            string passwordQuestion,
+            string comment,
+            bool isApproved,
+            bool isLockedOut,
+            DateTime creationDate,
+            DateTime lastLoginDate,
+            DateTime lastActivityDate,
+            DateTime lastPasswordChangedDate,
+            DateTime lastLockoutDate)
+        {
+            this.ProviderName = providerName;
+            this.UserName = name;
+            this.ProviderUserKey = providerUserKey;
+            this.Email = email;
+            this.PasswordQuestion = passwordQuestion;
+            this.Comment = comment;
+            this.IsApproved = isApproved;
+            this.IsLockedOut = isLockedOut;
+            this.CreationDate = creationDate;
+            this.LastLoginDate = lastLoginDate;
+            this.LastActivityDate = lastActivityDate;
+            this.LastPasswordChangedDate = lastPasswordChangedDate;
+            this.LastLockoutDate = lastLockoutDate;
+        }
+
+        public string ProviderName { get; }
+        public object ProviderUserKey { get; }
+        public string UserName { get; }
+        public string Email { get; set; }
+        public string PasswordQuestion { get; }
+        public string Comment { get; set; }
+        public bool IsApproved { get; set; }
+        public bool IsLockedOut { get; }
+        public DateTime CreationDate { get; }
+        public DateTime LastLoginDate { get; set; }
+        public DateTime LastActivityDate { get; set; }
+        public DateTime LastPasswordChangedDate { get; }
+        public DateTime LastLockoutDate { get; }
+    }
+
+    /// <summary>
+    /// Collection of MembershipUser objects
+    /// </summary>
+    public class MembershipUserCollection : System.Collections.CollectionBase
+    {
+        public MembershipUser this[string username]
+        {
+            get
+            {
+                foreach (MembershipUser user in this.InnerList)
+                {
+                    if (user.UserName.Equals(username, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return user;
+                    }
+                }
+                return null;
+            }
+        }
+
+        public void Add(MembershipUser user)
+        {
+            this.InnerList.Add(user);
+        }
+    }
 
     /// <summary>
     /// The xml membership provider.
@@ -46,10 +186,11 @@
             {
                 string location = Blog.CurrentInstance.StorageLocation;
 
-                string fullyQualifiedPath =
-                    HostingEnvironment.MapPath(
-                        VirtualPathUtility.Combine(
-                        VirtualPathUtility.AppendTrailingSlash(HttpRuntime.AppDomainAppVirtualPath), location + xmlFileName));
+                string fullyQualifiedPath = Path.Combine(
+                    Directory.GetCurrentDirectory(),
+                    "wwwroot",
+                    location,
+                    xmlFileName);
 
                 return fullyQualifiedPath;
             }
@@ -250,7 +391,7 @@
                 {
                     continue;
                 }
-                
+
                 string passwordPrep = this.passwordFormat == MembershipPasswordFormat.Hashed ? Utils.HashPassword(newPassword) : newPassword;
 
                 node["Password"].InnerText = passwordPrep;
@@ -293,13 +434,13 @@
         /// <param name="status">The status.</param>
         /// <returns>A Membership User.</returns>
         public override MembershipUser CreateUser(
-            string username, 
-            string password, 
-            string email, 
-            string passwordQuestion, 
-            string passwordAnswer, 
-            bool approved, 
-            object providerUserKey, 
+            string username,
+            string password,
+            string email,
+            string passwordQuestion,
+            string passwordAnswer,
+            bool approved,
+            object providerUserKey,
             out MembershipCreateStatus status)
         {
             this.ReadMembershipDataStore();
@@ -337,18 +478,18 @@
 
             status = MembershipCreateStatus.Success;
             var user = new MembershipUser(
-                this.Name, 
-                username, 
-                username, 
-                email, 
-                passwordQuestion, 
-                passwordPrep, 
-                approved, 
-                false, 
-                DateTime.Now, 
-                DateTime.Now, 
-                DateTime.Now, 
-                DateTime.Now, 
+                this.Name,
+                username,
+                username,
+                email,
+                passwordQuestion,
+                passwordPrep,
+                approved,
+                false,
+                DateTime.Now,
+                DateTime.Now,
+                DateTime.Now,
+                DateTime.Now,
                 DateTime.MaxValue);
             this.users[Blog.CurrentInstance.Id].Add(username, user);
             return user;
@@ -620,7 +761,7 @@
             }
             else
             {
-                if (!VirtualPathUtility.IsAppRelative(filename))
+                if (!filename.StartsWith("~/"))
                 {
                     throw new ArgumentException("xmlFileName must be app-relative");
                 }
@@ -631,8 +772,12 @@
 
             // Make sure we have permission to read the XML data source and
             // throw an exception if we don't
-            var permission = new FileIOPermission(FileIOPermissionAccess.Write, this.XmlFullyQualifiedPath);
-            permission.Demand();
+            // FileIOPermission is not available in .NET Core, we'll check file access differently
+            if (!File.Exists(this.XmlFullyQualifiedPath))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(this.XmlFullyQualifiedPath));
+                File.WriteAllText(this.XmlFullyQualifiedPath, "<Users></Users>");
+            }
 
             // Password Format
             if (config["passwordFormat"] == null)
@@ -847,7 +992,7 @@
                         if (b.IsPrimary || b.IsDeleted || !b.IsActive)
                             continue;
 
-                        string path = HostingEnvironment.MapPath(Path.Combine(Blog.CurrentInstance.StorageLocation, "blogs", b.Name, "users.xml"));
+                        string path = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", Blog.CurrentInstance.StorageLocation, "blogs", b.Name, "users.xml");
 
                         if (!File.Exists(path))
                         {

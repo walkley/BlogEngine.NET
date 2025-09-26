@@ -1,21 +1,27 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
-    using System;
-    using System.Collections.Generic;
-    using System.IO;
-    using System.Linq;
-    using System.Security.Cryptography;
-    using System.Text;
-    using System.Text.RegularExpressions;
-    using System.Web;
-    using System.Web.Security;
-    using System.Xml;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web;
+using System.Web.Security;
+using System.Xml;
 
     /// <summary>
     /// Based on John Dyer's (http://johndyer.name/) extension.
     /// </summary>
-    public class Sioc : IHttpHandler
+    public class Sioc
     {
+        private RequestDelegate _next = null;
+
         #region Constants and Fields
 
         /// <summary>
@@ -63,20 +69,7 @@
                             });
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> object that provides references to the intrinsic server objects (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+        public async Task Invoke(HttpContext context)
         {
             context.Response.ContentType = "application/rdf+xml";
             var siocType = context.Request["sioc_type"] + string.Empty;
@@ -132,8 +125,6 @@
             */
             }
         }
-
-        #endregion
 
         #endregion
 
@@ -356,11 +347,11 @@
                 "foaf", "mbox_sha1sum", null, (user != null) ? CalculateSha1(user.Email, Encoding.UTF8) : string.Empty);
             xmlWriter.WriteStartElement("foaf", "homepage", null);
             xmlWriter.WriteAttributeString("rdf", "resource", null, Utils.AbsoluteWebRoot.ToString());
-            xmlWriter.WriteEndElement(); // foaf:homepage 
+            xmlWriter.WriteEndElement(); // foaf:homepage
 
             xmlWriter.WriteStartElement("foaf", "holdsAccount", null);
             xmlWriter.WriteAttributeString("rdf", "resource", null, GetBlogAuthorUrl(authorName));
-            xmlWriter.WriteEndElement(); // foaf:holdsAccount  
+            xmlWriter.WriteEndElement(); // foaf:holdsAccount
 
             xmlWriter.WriteEndElement(); // foaf:Person
 
@@ -520,9 +511,9 @@
             {
                 var user = Membership.GetUser(pub.Author);
                 xmlWriter.WriteElementString(
-                    "foaf", 
-                    "mbox_sha1sum", 
-                    null, 
+                    "foaf",
+                    "mbox_sha1sum",
+                    null,
                     (user != null) ? CalculateSha1(user.Email, Encoding.UTF8) : string.Empty);
             }
             else
@@ -570,7 +561,7 @@
                     xmlWriter.WriteEndElement(); // sioc:topic
                 }
 
-                // tags are also supposed to be treated as sioc:topic 
+                // tags are also supposed to be treated as sioc:topic
                 foreach (var tag in ((Post)pub).Tags)
                 {
                     xmlWriter.WriteStartElement("sioc", "topic", null);
@@ -683,7 +674,7 @@
             int count;
             var members = Membership.Provider.GetAllUsers(0, 999, out count);
 
-            foreach (MembershipUser user in members)
+            foreach (MembershipUser user in (IEnumerable<MembershipUser>)members)
             {
                 xmlWriter.WriteStartElement("sioc", "has_member", null);
                 xmlWriter.WriteStartElement("sioc", "User", null);
@@ -700,7 +691,10 @@
 
             xmlWriter.WriteEndElement(); // foaf:Document
         }
-
+        public Sioc(RequestDelegate next)
+        {
+            _next = next;
+        }
         #endregion
     }
 }

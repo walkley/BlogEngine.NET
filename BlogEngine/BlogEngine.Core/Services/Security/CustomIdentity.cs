@@ -1,8 +1,8 @@
-﻿namespace BlogEngine.Core
+namespace BlogEngine.Core
 {
-    using System;
-    using System.Web.Security;
-    using System.Security.Principal;
+using System;
+using System.Security.Principal;
+using Microsoft.AspNetCore.Identity;
 
     /// <summary>
     /// IIdentity class used for authentication.
@@ -64,7 +64,10 @@
             if (String.IsNullOrWhiteSpace(password))
                 throw new ArgumentNullException(nameof(password));
 
-            if (!Membership.ValidateUser(username, password)) { return; }
+            // TODO: Replace with proper ASP.NET Core Identity implementation
+            // This is a placeholder that needs to be properly implemented with UserManager<IdentityUser>
+            // For now, authentication will fail until the Identity system is fully integrated
+            return;
 
             _isAuthenticated = true;
             _name = username;

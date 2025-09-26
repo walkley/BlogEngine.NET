@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Web.Script.Serialization;
+using System.Text.Json;
+
 
 namespace BlogEngine.Core.Web
 {
@@ -129,7 +130,7 @@ namespace BlogEngine.Core.Web
         /// <returns></returns>
         public string ToJsonString()
         {
-            return new JavaScriptSerializer().Serialize(this.translationDict);
+            return JsonSerializer.Serialize(this.translationDict);
         }
 
         // this is fall back if file with JS

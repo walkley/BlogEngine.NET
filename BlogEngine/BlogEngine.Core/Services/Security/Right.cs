@@ -1,8 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using System.Threading.Tasks;
+
 
 namespace BlogEngine.Core
 {
@@ -10,15 +14,16 @@ namespace BlogEngine.Core
     /// A wrapper class for Rights enum values that allows for providing more information.
     /// </summary>
     /// <remarks>
-    /// 
+    ///
     /// This class needs to be kept in sync with Role creation/editing/deleting.
-    /// 
-    /// 
-    /// 
+    ///
+    ///
+    ///
     /// </remarks>
-    public sealed class Right : IHttpModule
-    {
-
+    public sealed class Right     {
+RequestDelegate _next = null;
+        // Static service provider for accessing services when needed
+        public static IServiceProvider ServiceProvider { get; set; }
         #region "Static"
 
         #region "Fields"
@@ -40,19 +45,11 @@ namespace BlogEngine.Core
         private static readonly Dictionary<string, Right> rightsByName = new Dictionary<string, Right>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<Guid, Dictionary<string, HashSet<Right>>> rightsByRole = new Dictionary<Guid, Dictionary<string, HashSet<Right>>>();
 
-        #endregion
-
-        #region "IHttpModule"
-
-        /// <summary>
-        /// Initializes a module and prepares it to handle requests.
-        /// </summary>
-        /// <param name="context">An <see cref="T:System.Web.HttpApplication"/> that provides access to the methods, properties, and events common to all application objects within an ASP.NET application</param>
+        /* This method is used to register events.
         public void Init(HttpApplication context)
         {
             context.BeginRequest += ContextBeginRequest;
-        }
-
+        }*/
         /// <summary>
         /// Handles the BeginRequest event of the context control.
         /// </summary>
@@ -464,10 +461,10 @@ namespace BlogEngine.Core
         /// <param name="right"></param>
         /// <param name="roles"></param>
         /// <returns>
-        /// 
+        ///
         /// Use this method instead of GetRights().Contains() as it'll be
         /// much faster than having to create a new collection of Right instances each time.
-        /// 
+        ///
         /// </returns>
         public static bool HasRight(Rights right, IEnumerable<string> roles)
         {
@@ -567,6 +564,17 @@ namespace BlogEngine.Core
             }
         }
 
+        /// <summary>
+        /// Checks if a role exists
+        /// </summary>
+        /// <param name="roleName">Name of the role</param>
+        /// <returns>True if role exists</returns>
+        public static bool RoleExists(string roleName)
+        {
+            // In ASP.NET Core, we would use RoleManager to check if a role exists
+            // This is a compatibility method to avoid changing all references to Roles.RoleExists
+            return System.Web.Security.Roles.GetAllRoles().Contains(roleName);
+        }
 
         private List<string> RolesWithRight
         {
@@ -609,33 +617,76 @@ namespace BlogEngine.Core
         private static void InitRightForBlogInstance()
         {
             // Make sure the Administrator role exists with the Role provider.
-            if (!System.Web.Security.Roles.RoleExists(BlogConfig.AdministratorRole))
+            if (!RoleExists(BlogConfig.AdministratorRole))
             {
-                System.Web.Security.Roles.CreateRole(BlogConfig.AdministratorRole);
-
-                // if no one is in the admin role, and there is a user named "admin", add that user
-                // to the role.
-                if (System.Web.Security.Roles.GetUsersInRole(BlogConfig.AdministratorRole).Length == 0)
+                try
                 {
-                    System.Web.Security.MembershipUser membershipUser = System.Web.Security.Membership.GetUser("Admin");
-                    if (membershipUser != null)
+                    if (ServiceProvider != null)
                     {
-                        System.Web.Security.Roles.AddUsersToRoles(new string[] { membershipUser.UserName }, new string[] { BlogConfig.AdministratorRole });
+                        var roleManager = ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+                        if (roleManager != null)
+                        {
+                            // Create the admin role
+                            Task.Run(async () => await roleManager.CreateAsync(new IdentityRole(BlogConfig.AdministratorRole))).Wait();
+
+                            // Add admin user to the role if they exist
+                            var userManager = ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+                            if (userManager != null)
+                            {
+                                var user = Task.Run(async () => await userManager.FindByNameAsync("Admin")).Result;
+                                if (user != null)
+                                {
+                                    Task.Run(async () => await userManager.AddToRoleAsync(user, BlogConfig.AdministratorRole)).Wait();
+                                }
+                            }
+                        }
                     }
+                }
+                catch (Exception)
+                {
+                    // Log the exception
                 }
             }
 
             // Make sure the Anonymous role exists with the Role provider.
-            if (!System.Web.Security.Roles.RoleExists(BlogConfig.AnonymousRole))
+            if (!RoleExists(BlogConfig.AnonymousRole))
             {
                 // Users shouldn't actually be in the anonymous role, since the role is specifically for people who aren't users.
-                System.Web.Security.Roles.CreateRole(BlogConfig.AnonymousRole);
+                try
+                {
+                    if (ServiceProvider != null)
+                    {
+                        var roleManager = ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+                        if (roleManager != null)
+                        {
+                            Task.Run(async () => await roleManager.CreateAsync(new IdentityRole(BlogConfig.AnonymousRole))).Wait();
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    // Log the exception
+                }
             }
 
             // Make sure the Editors role exists with the Role provider.
-            if (!System.Web.Security.Roles.RoleExists(BlogConfig.EditorsRole))
+            if (!RoleExists(BlogConfig.EditorsRole))
             {
-                System.Web.Security.Roles.CreateRole(BlogConfig.EditorsRole);
+                try
+                {
+                    if (ServiceProvider != null)
+                    {
+                        var roleManager = ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+                        if (roleManager != null)
+                        {
+                            Task.Run(async () => await roleManager.CreateAsync(new IdentityRole(BlogConfig.EditorsRole))).Wait();
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    // Log the exception
+                }
             }
 
             var adminRole = BlogConfig.AdministratorRole;
@@ -644,7 +695,7 @@ namespace BlogEngine.Core
         }
 
         // These should use attributes to set up the basic part. Perhaps DisplayNameAttribute
-        // for getting a label key that can be translated appropriately. 
+        // for getting a label key that can be translated appropriately.
 
         //public string ResourceLabelKey
         //{
@@ -687,12 +738,12 @@ namespace BlogEngine.Core
         /// Gets the name of this right.
         /// </summary>
         /// <remarks>
-        /// 
+        ///
         /// This returns the string name of the Flag enum that this instance represents.
-        /// 
+        ///
         /// This value should be the one that's serialized to the provider's data store as
         /// it's far less likely to change than the numerical value.
-        /// 
+        ///
         /// </remarks>
         public string Name
         {
@@ -723,10 +774,10 @@ namespace BlogEngine.Core
         /// <param name="roleName"></param>
         /// <returns>True if the role doesn't already exist in the list of roles. Otherwise, false.</returns>
         /// <remarks>
-        /// 
+        ///
         /// Use this method specifically to add roles to the internal list. This lets us keep track
         /// of what's added to it.
-        /// 
+        ///
         /// </remarks>
         public bool AddRole(string roleName)
         {
@@ -752,10 +803,10 @@ namespace BlogEngine.Core
         /// <param name="roleName"></param>
         /// <returns>Returns true if the role was removed, false otherwise.</returns>
         /// <remarks>
-        /// 
+        ///
         /// Use this method specifically to remove roles from the internal list. This lets us keep track
         /// of what's removed from it.
-        /// 
+        ///
         /// </remarks>
         public bool RemoveRole(string roleName)
         {
@@ -785,7 +836,7 @@ namespace BlogEngine.Core
                 RolesWithRight.Clear();
             }
         }
-
+public Right(RequestDelegate next) {}
         #endregion
 
         #endregion

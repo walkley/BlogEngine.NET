@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Linq Length Expression Builder
 // </summary>
@@ -6,12 +6,12 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System;
-    using System.CodeDom;
-    using System.Data.Linq.Mapping;
-    using System.Linq;
-    using System.Web.Compilation;
-    using System.Web.UI;
+using System;
+using System.CodeDom;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq;
+using System.Reflection;
+using System.Web;
 
     /// <summary>
     /// Linq Length Expression Builder
@@ -23,33 +23,33 @@ namespace BlogEngine.Core.Compilation
     /// <example>
     /// &lt;asp:TextBox ID="TextBoxName" runat="server" MaxLength='&lt;%$LinqLength:Employee.Name%&gt;' /&gt;
     /// </example>
-    [ExpressionPrefix("LinqLength")]
-    public class LinqLengthExpressionBuilder : ExpressionBuilder
+    [AttributeUsage(AttributeTargets.Class)]
+    public class LinqLengthAttribute : Attribute
+    {
+        public string Prefix { get; }
+
+        public LinqLengthAttribute(string prefix)
+        {
+            Prefix = prefix;
+        }
+    }
+
+    [LinqLength("LinqLength")]
+    public class LinqLengthExpressionBuilder
     {
         #region Public Methods
 
         /// <summary>
-        /// Gets the code expression.
+        /// Gets the length for an entity property.
         /// </summary>
-        /// <param name="entry">
-        /// The entry.
-        /// </param>
-        /// <param name="parsedData">
-        /// The parsed data.
-        /// </param>
-        /// <param name="context">
-        /// The context.
-        /// </param>
-        /// <returns>
-        /// A CodeExpression.
-        /// </returns>
-        public override CodeExpression GetCodeExpression(
-            BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context)
+        /// <param name="expression">The expression in format 'TypeName.PropertyName'</param>
+        /// <returns>The length of the property.</returns>
+        public static int GetLength(string expression)
         {
-            var typeName = BeforeLast(entry.Expression, ".");
-            var propertyName = AfterLast(entry.Expression, ".");
+            var typeName = BeforeLast(expression, ".");
+            var propertyName = AfterLast(expression, ".");
 
-            return new CodePrimitiveExpression(PropertyLength(typeName, propertyName));
+            return PropertyLength(typeName, propertyName);
         }
 
         #endregion
@@ -149,11 +149,11 @@ namespace BlogEngine.Core.Compilation
         {
             var attribute =
                 (ColumnAttribute)
-                BuildManager.GetType(typeName, true).GetProperty(propertyName).GetCustomAttributes(
+                Type.GetType(typeName, true).GetProperty(propertyName).GetCustomAttributes(
                     typeof(ColumnAttribute), false).Single();
-                
+
                 // <-- look, I just had to use a tiny bit of LINQ in this code!
-            return int.Parse(BetweenFirst(attribute.DbType, "char(", ")"));
+            return int.Parse(BetweenFirst(attribute.TypeName, "char(", ")"));
         }
 
         #endregion

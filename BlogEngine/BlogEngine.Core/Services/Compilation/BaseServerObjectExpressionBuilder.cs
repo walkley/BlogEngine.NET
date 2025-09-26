@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Base Server Object Expression Builder
 // </summary>
@@ -6,17 +6,38 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System;
-    using System.CodeDom;
-    using System.ComponentModel;
-    using System.Web;
-    using System.Web.Compilation;
-    using System.Web.UI;
+using System;
+using System.CodeDom;
+using System.ComponentModel;
+using System.Reflection;
+using System.Web;
+using Microsoft.AspNetCore.SystemWebAdapters;
+
+    /// <summary>
+    /// A replacement for System.Web.Compilation.BoundPropertyEntry which is not available in .NET Core
+    /// </summary>
+    public class BoundPropertyEntry
+    {
+        /// <summary>
+        /// Gets or sets the expression.
+        /// </summary>
+        public string Expression { get; set; }
+
+        /// <summary>
+        /// Gets or sets the declaring type.
+        /// </summary>
+        public Type DeclaringType { get; set; }
+
+        /// <summary>
+        /// Gets or sets the property info.
+        /// </summary>
+        public PropertyInfo PropertyInfo { get; set; }
+    }
 
     /// <summary>
     /// Base Server Object Expression Builder
     /// </summary>
-    public abstract class BaseServerObjectExpressionBuilder : ExpressionBuilder
+    public abstract class BaseServerObjectExpressionBuilder
     {
         #region Properties
 
@@ -27,12 +48,12 @@ namespace BlogEngine.Core.Compilation
         public abstract string SourceObjectName { get; }
 
         /// <summary>
-        ///     When overridden in a derived class, returns a value indicating whether the current <see cref = "T:System.Web.Compilation.ExpressionBuilder" /> object supports no-compile pages.
+        ///     Returns a value indicating whether the current expression builder object supports no-compile pages.
         /// </summary>
         /// <value></value>
-        /// <returns>true if the <see cref = "T:System.Web.Compilation.ExpressionBuilder" /> supports expression evaluation; otherwise, false.
+        /// <returns>true if supports expression evaluation; otherwise, false.
         /// </returns>
-        public override bool SupportsEvaluate
+        public bool SupportsEvaluate
         {
             get
             {
@@ -45,7 +66,7 @@ namespace BlogEngine.Core.Compilation
         #region Public Methods
 
         /// <summary>
-        /// When overridden in a derived class, returns an object that represents an evaluated expression.
+        /// Returns an object that represents an evaluated expression.
         /// </summary>
         /// <param name="target">
         /// The object containing the expression.
@@ -54,28 +75,28 @@ namespace BlogEngine.Core.Compilation
         /// The object that represents information about the property bound to by the expression.
         /// </param>
         /// <param name="parsedData">
-        /// The object containing parsed data as returned by <see cref="M:System.Web.Compilation.ExpressionBuilder.ParseExpression(System.String,System.Type,System.Web.Compilation.ExpressionBuilderContext)"/>.
+        /// The object containing parsed data.
         /// </param>
         /// <param name="context">
         /// Contextual information for the evaluation of the expression.
         /// </param>
         /// <returns>
-        /// An object that represents the evaluated expression; otherwise, null if the inheritor does not implement <see cref="M:System.Web.Compilation.ExpressionBuilder.EvaluateExpression(System.Object,System.Web.UI.BoundPropertyEntry,System.Object,System.Web.Compilation.ExpressionBuilderContext)"/>.
+        /// An object that represents the evaluated expression.
         /// </returns>
-        public override object EvaluateExpression(
-            object target, BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context)
+        public object EvaluateExpression(
+            object target, BoundPropertyEntry entry, object parsedData, object context)
         {
             return this.GetRequestedValue(entry.Expression.Trim(), target.GetType(), entry.PropertyInfo.Name);
         }
 
         /// <summary>
-        /// When overridden in a derived class, returns code that is used during page execution to obtain the evaluated expression.
+        /// Returns code that is used during page execution to obtain the evaluated expression.
         /// </summary>
         /// <param name="entry">
         /// The object that represents information about the property bound to by the expression.
         /// </param>
         /// <param name="parsedData">
-        /// The object containing parsed data as returned by <see cref="M:System.Web.Compilation.ExpressionBuilder.ParseExpression(System.String,System.Type,System.Web.Compilation.ExpressionBuilderContext)"/>.
+        /// The object containing parsed data.
         /// </param>
         /// <param name="context">
         /// Contextual information for the evaluation of the expression.
@@ -83,12 +104,12 @@ namespace BlogEngine.Core.Compilation
         /// <returns>
         /// A <see cref="T:System.CodeDom.CodeExpression"/> that is used for property assignment.
         /// </returns>
-        public override CodeExpression GetCodeExpression(
-            BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context)
+        public CodeExpression GetCodeExpression(
+            BoundPropertyEntry entry, object parsedData, object context)
         {
             var inputParams = new CodeExpression[]
                 {
-                    new CodePrimitiveExpression(entry.Expression.Trim()), new CodeTypeOfExpression(entry.DeclaringType), 
+                    new CodePrimitiveExpression(entry.Expression.Trim()), new CodeTypeOfExpression(entry.DeclaringType),
                     new CodePrimitiveExpression(entry.PropertyInfo.Name)
                 };
 
